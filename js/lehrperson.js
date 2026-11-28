@@ -238,7 +238,8 @@
     rows.sort((a, b) => a.sum.green - b.sum.green);
     for (const { s, sum } of rows) {
       html += '<tr class="click" data-id="' + s.id + '"><td style="white-space:nowrap"><span class="mini-av">' + Kanal.avatarHead(s.avatar || Kanal.DEFAULT_AVATAR) + '</span><b>' + esc(s.nickname) + '</b></td>' +
-        '<td style="white-space:nowrap"><b>' + Kanal.fmtFollower(sum.kanal.followers) + '</b> <span class="muted small">' + esc(sum.kanal.titel) + '</span></td>' +
+        '<td style="white-space:nowrap"><b>' + Kanal.fmtFollower(sum.kanal.followers) + '</b> <span class="muted small">' + esc(sum.kanal.titel) + '</span>' +
+          '<br><span class="small">⭐ ' + sum.kanal.punkte + (sum.kanal.warnReihen.length ? ' <span style="color:var(--orange)">⚠️ ' + sum.kanal.warnReihen.length + ' wackelt</span>' : '') + '</span></td>' +
         aktiv.map(st => { const x = sum.stufen[st.n]; return '<td style="white-space:nowrap">' + bar(x.g, x.t) + pct(x.g, x.t) + ' %</td>'; }).join('') +
         '<td style="white-space:nowrap">' + sum.rounds + (sum.week ? ' <span class="muted small">(' + sum.week + ' diese Woche)</span>' : '') + '</td>' +
         '<td>' + ago(s.last_active) + '</td>' +
@@ -268,7 +269,8 @@
       '<div class="m-grid"><div><p class="small" id="m-title" style="font-weight:600"></p>' +
       '<div id="m-heat"></div>' +
       '<div class="legend"><span><i style="background:var(--green)"></i>sitzt</span><span><i style="background:var(--orange)"></i>richtig, aber noch nicht automatisiert</span><span><i style="background:var(--red)"></i>zuletzt falsch</span><span><i style="background:var(--none)"></i>noch nicht geübt</span></div></div>' +
-      '<div><div id="m-phone"></div><p class="small muted" style="text-align:center;margin-top:.5rem">Live-Tage diese Woche: <b>' + sum.kanal.wocheTage + '</b>, Gegenstände: <b>' + sum.kanal.got.length + ' von 40</b></p></div></div></div>';
+      '<div><div id="m-phone"></div><p class="small muted" style="text-align:center;margin-top:.5rem">Live-Tage diese Woche: <b>' + sum.kanal.wocheTage + '</b>, Upgrade-Punkte: <b>' + sum.kanal.punkte + '</b> (' + Kanal.normKanal(s.kanal).kaeufe.length + ' Upgrades gekauft)' +
+        (sum.kanal.warnReihen.length ? '<br><span style="color:var(--orange)">⚠️ Wackelt: ' + sum.kanal.warnReihen.map(w => w.reihe + 'er (Stufe ' + w.stufe + ')').join(', ') + '</span>' : '') + '</p></div></div></div>';
     document.body.appendChild(bg);
     const draw = n => {
       const st = Facts.STUFEN[n - 1];
@@ -287,6 +289,7 @@
     Kanal.phone(bg.querySelector('#m-phone'), {
       nickname: s.nickname, followers: sum.kanal.followers, viewers: sum.kanal.viewers, live: sum.kanal.live,
       owned: sum.kanal.owned, warn: sum.kanal.warn, led: (s.kanal || {}).led, avatar: s.avatar || Kanal.DEFAULT_AVATAR,
+      banner: sum.kanal.warnUpgrade ? '⚠️ «' + sum.kanal.warnUpgrade.name + '» ist in Gefahr' : null,
       chat: Kanal.startChat(sum.kanal)
     });
     bg.querySelectorAll('#m-seg button').forEach(b => b.addEventListener('click', () => draw(+b.dataset.stufe)));

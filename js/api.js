@@ -6,7 +6,7 @@
   // ------------------------------------------------------------------
   // Demo-Modus
   // ------------------------------------------------------------------
-  const DEMO_KEY = 'einmaleins-demo-v7';
+  const DEMO_KEY = 'einmaleins-demo-v9';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
   function uid() { return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
@@ -47,7 +47,10 @@
         const fastN = Math.max(0, correct - Math.floor(Math.random() * 2));
         const lastCorrect = Math.random() < p;
         const streak = lastCorrect ? (Math.random() < p ? 3 + Math.floor(Math.random() * 3) : Math.floor(Math.random() * 3)) : 0;
-        db.fact_stats.push({ student_id: s.id, fact: k, attempts, correct, fast: fastN, streak, last_correct: lastCorrect, last_ms: 1000 + Math.floor(Math.random() * 3000), last_seen: s.last_active });
+        const gruen = streak >= 3;
+        const warGruen = gruen || Math.random() < 0.15;
+        db.fact_stats.push({ student_id: s.id, fact: k, attempts, correct, fast: fastN, streak, last_correct: lastCorrect, last_ms: 1000 + Math.floor(Math.random() * 3000), last_seen: s.last_active,
+          gruen, war_gruen: warGruen, miss_streak: gruen ? 0 : 1 + Math.floor(Math.random() * 2), falsch_seit_gruen: warGruen && !gruen ? 1 + Math.floor(Math.random() * 2) : 0 });
       }
       const rounds = 2 + Math.floor(Math.random() * 10);
       for (let r = 0; r < rounds; r++) {
@@ -103,11 +106,10 @@
       for (const r of results) {
         const lim = Facts.zeitlimit(r.fact, cl.settings, !!r.flip);
         const isFast = !!r.correct && r.ms <= lim * 1000;
-        let f = db.fact_stats.find(x => x.student_id === s.id && x.fact === r.fact);
-        if (!f) { f = { student_id: s.id, fact: r.fact, attempts: 0, correct: 0, fast: 0, streak: 0 }; db.fact_stats.push(f); }
-        f.attempts++; f.correct += r.correct ? 1 : 0; f.fast += isFast ? 1 : 0;
-        f.streak = isFast ? f.streak + 1 : 0;
-        f.last_correct = !!r.correct; f.last_ms = r.ms; f.last_seen = new Date().toISOString();
+        const idx = db.fact_stats.findIndex(x => x.student_id === s.id && x.fact === r.fact);
+        const neu = Facts.applyAnswer(idx >= 0 ? db.fact_stats[idx] : null, !!r.correct, isFast, Facts.withDefaults(cl.settings).ziel);
+        Object.assign(neu, { student_id: s.id, fact: r.fact, last_ms: r.ms, last_seen: new Date().toISOString() });
+        if (idx >= 0) db.fact_stats[idx] = neu; else db.fact_stats.push(neu);
         n++; ok += r.correct ? 1 : 0; fast += isFast ? 1 : 0;
       }
       db.sessions.push({ id: uid(), student_id: s.id, started_at: new Date().toISOString(), aufgaben: n, richtig: ok, schnell: fast });

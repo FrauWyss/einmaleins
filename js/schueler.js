@@ -18,6 +18,7 @@
     $('btn-logout').classList.toggle('hidden', view === 'login' || view === 'play');
     document.body.classList.toggle('playing', view === 'play');
     if (view !== 'home') stopChatLoop();
+    if (view !== 'play') document.body.dataset.hg = '';
     window.scrollTo(0, 0);
   }
 
@@ -192,25 +193,34 @@
   }
 
   // ---------------- Dein Kanal ----------------
+  // Berechnet den Kanal und übernimmt neue Punkte, Boni und Verluste sofort ins Profil
   function kanalState() {
-    return Kanal.compute(state.settings, state.stats, state.sessions, state.kanal);
+    const c = Kanal.compute(state.settings, state.stats, state.sessions, state.kanal);
+    if (c.geaendert) {
+      state.kanal = c.kanal;
+      saveProfile(null, c.kanal);
+      if (c.events.length) state.pendingEvents = (state.pendingEvents || []).concat(c.events);
+    }
+    return c;
   }
 
   function renderKanal() {
     const c = kanalState();
-    // neu freigeschaltete Gegenstände merken
-    if (c.neu.length) {
-      state.kanal = Object.assign({}, state.kanal, { got: c.got });
-      saveProfile(null, state.kanal);
-    }
     if (!state.chat) state.chat = Kanal.startChat(c);
+    // Ereignisse ausserhalb einer Runde (z. B. Wochenbonus beim Anmelden) im Chat zeigen
+    if (state.pendingEvents && state.pendingEvents.length && !state.round) {
+      state.chat = state.chat.concat(Kanal.eventChat(state.pendingEvents, c)).slice(-5);
+      state.pendingEvents = [];
+    }
     Kanal.phone($('kanal-phone'), {
       nickname: state.me.nickname, followers: c.followers, viewers: c.viewers, live: c.live,
-      owned: c.owned, warn: c.warn, led: state.kanal.led, avatar: state.avatar, chat: state.chat
+      owned: c.owned, warn: c.warn, led: state.kanal.led, avatar: state.avatar, chat: state.chat,
+      banner: c.warnUpgrade ? '⚠️ «' + c.warnUpgrade.name + '» ist in Gefahr' : null
     });
+    $('btn-setup').innerHTML = '🛒 Upgrades <span class="pt-badge">⭐ ' + c.punkte + '</span>';
     const ziel = 3;
     $('kanal-week').innerHTML = (c.wocheTage >= ziel ? '🔥 Wochenziel geschafft: ' : '🔴 Live-Tage diese Woche: ') +
-      '<b>' + c.wocheTage + ' von ' + ziel + '</b>';
+      '<b>' + c.wocheTage + ' von ' + ziel + '</b>' + (c.wocheTage < ziel ? ' <span class="muted">(+1 ⭐ bei 3)</span>' : '');
     startChatLoop();
   }
 
@@ -272,48 +282,74 @@
       });
   }
 
-  // ---------------- Mein Setup ----------------
+  // ---------------- Upgrade-Shop ----------------
   function openSetup() {
-    const c = kanalState();
-    const hidden = new Set(state.kanal.hidden || []);
+    let tab = 'setup';
     const name = Kanal.kanalName(state.me.nickname);
-    const STUFEN_TITEL = { 1: 'Stufe 1, Kleines 1⋅1: Basics', 2: 'Stufe 2, Kleines 1⋅1 dividieren: Style', 3: 'Stufe 3, Grosses 1⋅1: Profi', 4: 'Stufe 4, Grosses 1⋅1 dividieren: Legende' };
-    let html = '<div class="row"><h2 class="grow" style="margin:0">Mein Setup</h2><button class="ghost" id="inv-close">Schliessen ✕</button></div>' +
-      '<p class="muted small">Jede komplett grüne Reihe schaltet einen Gegenstand frei. Freigeschaltete kannst du ein- und ausschalten.</p>' +
-      '<div class="av-row"><b>LED-Farbe</b><div class="swatches led-colors" data-k="led">' +
-      ['#8b6cff', '#ff6cb5', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#ffffff'].map(col => '<button class="swatch' + ((state.kanal.led || '#8b6cff') === col ? ' on' : '') + '" data-v="' + col + '" style="background:' + col + '"></button>').join('') + '</div></div>';
-    for (const n of [1, 2, 3, 4]) {
-      html += '<div class="inv-stufe"><h3>' + STUFEN_TITEL[n] + '</h3><div class="inv-grid">';
-      for (const it of Kanal.ITEMS.filter(x => x.stufe === n)) {
-        const st = c.status[it.id];
-        const reiheOk = state.settings.reihen.includes(it.reihe);
-        let info;
-        if (st === 'aktiv') info = 'freigeschaltet';
-        else if (st === 'kaputt') info = '⚠️ Mach die ' + it.reihe + 'er-Reihe wieder grün';
-        else info = reiheOk ? '🔒 ' + it.reihe + 'er-Reihe in Stufe ' + n + ' grün' : '🔒 im Moment nicht verfügbar';
-        html += '<div class="inv-item ' + st + '"><div class="inv-icon">' + Kanal.itemIcon(it.id, { led: state.kanal.led, name }) + '</div>' +
-          '<div class="inv-text"><b>' + esc(it.name) + '</b><span>' + esc(info) + '</span></div>' +
-          (st !== 'gesperrt' ? '<label class="switch"><input type="checkbox" data-id="' + it.id + '"' + (hidden.has(it.id) ? '' : ' checked') + '><i></i></label>' : '') +
-          '</div>';
-      }
-      html += '</div></div>';
-    }
-    modal(html, (bg, close) => {
-      bg.querySelector('#inv-close').addEventListener('click', close);
-      bg.querySelectorAll('.switch input').forEach(inp => inp.addEventListener('change', () => {
-        const h = new Set(state.kanal.hidden || []);
-        if (inp.checked) h.delete(inp.dataset.id); else h.add(inp.dataset.id);
-        state.kanal = Object.assign({}, state.kanal, { hidden: [...h] });
-        renderKanal();
-        saveProfile(null, state.kanal);
-      }));
-      bg.querySelectorAll('[data-k="led"] button').forEach(b => b.addEventListener('click', () => {
-        bg.querySelectorAll('[data-k="led"] button').forEach(x => x.classList.toggle('on', x === b));
-        state.kanal = Object.assign({}, state.kanal, { led: b.dataset.v });
-        renderKanal();
-        saveProfile(null, state.kanal);
-      }));
+    modal('<div id="shop"></div>', (bg, close) => {
+      const draw = () => {
+        const c = kanalState();
+        const k = Kanal.normKanal(state.kanal);
+        let html = '<div class="row"><h2 class="grow" style="margin:0">Upgrades</h2><span class="pt-big">⭐ ' + c.punkte + '</span><button class="ghost" id="shop-close">Schliessen ✕</button></div>' +
+          '<p class="muted small">Du bekommst <b>1 ⭐ für jede komplett grüne Reihe</b>, dazu <b>+1 ⭐</b> fürs Wochenziel (3 Live-Tage) und für jeden neuen Titel. Wähle selbst, was du ausbaust!</p>';
+        if (c.warnReihen.length) {
+          html += '<div class="shop-warn">⚠️ ' + c.warnReihen.map(w => 'Die ' + w.reihe + 'er-Reihe (Stufe ' + w.stufe + ')').join(', ') +
+            (c.warnReihen.length === 1 ? ' wackelt.' : ' wackeln.') +
+            (c.warnUpgrade ? ' Dein letztes Upgrade <b>«' + esc(c.warnUpgrade.name) + '»</b> blinkt rot. Wird in der Reihe noch eine Rechnung gelb, ist es weg. Übe die Reihe, dann ist alles wieder sicher.' : '') + '</div>';
+        }
+        html += '<div class="tabs" style="margin-top:.75rem"><button data-tab="setup" class="' + (tab === 'setup' ? 'active' : '') + '">🎙️ Streaming-Setup</button><button data-tab="layout" class="' + (tab === 'layout' ? 'active' : '') + '">🎨 Mein Layout</button></div>';
+        if (tab === 'setup') {
+          html += '<div class="av-row"><b>LED-Farbe (gratis)</b><div class="swatches" data-k="led">' +
+            ['#8b6cff', '#ff6cb5', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#ffffff'].map(col => '<button class="swatch' + ((state.kanal.led || '#8b6cff') === col ? ' on' : '') + '" data-v="' + col + '" style="background:' + col + '"></button>').join('') + '</div></div>';
+        } else {
+          html += '<p class="muted small">Diese Upgrades siehst du beim <b>🔴 Online-Üben</b>.</p>';
+        }
+        for (const u of Kanal.UPGRADES.filter(x => x.bereich === tab)) {
+          const own = Kanal.besitz(k, u.id), show = Kanal.anzeige(k, u.id);
+          const icon = u.bereich === 'setup' && show ? Kanal.itemIcon(Kanal.neueIds(u, show)[0], { led: state.kanal.led, name }) : '';
+          html += '<div class="upg"><div class="upg-icon">' + (icon || '<span>' + u.icon + '</span>') + '</div><div class="upg-main"><b>' + esc(u.name) + '</b><div class="upg-steps">';
+          if (own) html += '<button class="step' + (show === 0 ? ' on' : '') + '" data-u="' + u.id + '" data-lv="0">aus</button>';
+          u.stufen.forEach((st, i) => {
+            const lv = i + 1;
+            if (lv <= own) {
+              html += '<button class="step owned' + (show === lv ? ' on' : '') + '" data-u="' + u.id + '" data-lv="' + lv + '">' + (show === lv ? '✓ ' : '') + esc(st.name) + '</button>';
+            } else if (lv === own + 1) {
+              const preis = Kanal.kosten(u, lv);
+              html += '<button class="step buy" data-buy="' + u.id + '"' + (c.punkte >= preis ? '' : ' disabled') + '>' + esc(st.name) + ' <span>⭐ ' + preis + '</span></button>';
+            } else {
+              html += '<span class="step locked">🔒 ' + esc(st.name) + ' <span>⭐ ' + Kanal.kosten(u, lv) + '</span></span>';
+            }
+          });
+          html += '</div></div></div>';
+        }
+        bg.querySelector('#shop').innerHTML = html;
+        bg.querySelector('#shop-close').addEventListener('click', close);
+        bg.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; draw(); }));
+        bg.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', async () => {
+          const neu = Kanal.kaufen(state.kanal, b.dataset.buy);
+          if (!neu) return;
+          state.kanal = neu;
+          const u = Kanal.UPG[b.dataset.buy];
+          state.chat = (state.chat || []).concat([{ user: 'zahlenfan_07', color: '#6ee7ff', text: 'neues Upgrade: ' + u.stufen[Kanal.besitz(neu, u.id) - 1].name + ' 😍🔥' }]).slice(-5);
+          draw(); renderKanal();
+          const err = await saveProfile(null, neu);
+          if (err) alertBox('Das Upgrade konnte nicht gespeichert werden. (' + err + ')');
+        }));
+        bg.querySelectorAll('.step[data-lv]').forEach(b => b.addEventListener('click', () => {
+          state.kanal = Kanal.waehlen(state.kanal, b.dataset.u, +b.dataset.lv);
+          draw(); renderKanal(); saveProfile(null, state.kanal);
+        }));
+        bg.querySelectorAll('[data-k="led"] button').forEach(b => b.addEventListener('click', () => {
+          state.kanal = Object.assign({}, Kanal.normKanal(state.kanal), { led: b.dataset.v });
+          draw(); renderKanal(); saveProfile(null, state.kanal);
+        }));
+      };
+      draw();
     });
+  }
+
+  function alertBox(text) {
+    modal('<h2>Hoppla</h2><p class="muted">' + esc(text) + '</p><div class="row end"><button id="ab-ok">OK</button></div>', (bg, close) => bg.querySelector('#ab-ok').addEventListener('click', close));
   }
 
   function renderHeatmap() {
@@ -327,6 +363,65 @@
       const tip = st.op === 'm' ? Facts.label(k) : Facts.label(k, false) + '<br>' + Facts.label(k, true);
       return { cls: s, text: reihe * faktor, tip: '<b>' + tip + '</b><br>' + Facts.STATUS_TEXT[s] };
     });
+  }
+
+  // ---------------- Layout-Upgrades beim Online-Üben ----------------
+  function applyLayout(L) {
+    L = L || {};
+    const card = document.querySelector('.card.play');
+    card.dataset.tasten = L.tasten || '';
+    card.dataset.zeit = L.zeitbalken || '';
+    document.body.dataset.hg = L.hintergrund || '';
+    state.treffer = L.treffer || null;
+    const fc = $('facecam');
+    fc.classList.toggle('hidden', !L.facecam);
+    if (L.facecam) fc.innerHTML = Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR);
+    const lc = $('live-chat'), lf = $('live-followers');
+    lc.classList.toggle('hidden', !L.livechat);
+    lf.classList.toggle('hidden', !L.livechat);
+    lc.innerHTML = '';
+    state.liveChat = !!L.livechat;
+    if (L.livechat) {
+      state.liveFollowers = state.round && state.round.kanalBefore ? state.round.kanalBefore.followers : 0;
+      lf.textContent = '👥 ' + Kanal.fmtFollower(state.liveFollowers);
+    }
+  }
+
+  // Effekt bei richtiger, schneller Antwort
+  function trefferEffekt() {
+    if (state.round && state.round.offline) return;
+    const card = document.querySelector('.card.play');
+    if ($('facecam') && !$('facecam').classList.contains('hidden')) {
+      $('facecam').classList.remove('jubel'); void $('facecam').offsetWidth; $('facecam').classList.add('jubel');
+    }
+    if (state.liveChat) {
+      const m = Kanal.randomPositiv();
+      const d = document.createElement('div');
+      d.className = 'lc-msg';
+      d.innerHTML = '<b style="color:' + m.color + '">' + esc(m.user) + '</b> ' + esc(['W', 'GG 🔥', '🔥🔥', 'stark!', 'sitzt 💪', 'easy', '👑', 'let\'s go'][Math.floor(Math.random() * 8)]);
+      $('live-chat').appendChild(d);
+      while ($('live-chat').children.length > 3) $('live-chat').removeChild($('live-chat').firstChild);
+      state.liveFollowers += 1 + Math.floor(Math.random() * 3);
+      $('live-followers').textContent = '👥 ' + Kanal.fmtFollower(state.liveFollowers);
+    }
+    const t = state.treffer;
+    if (!t) return;
+    if (t === 'leuchten') { card.classList.remove('glow'); void card.offsetWidth; card.classList.add('glow'); return; }
+    const n = t === 'konfetti' ? 26 : 10;
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement('span');
+      e.className = 'fx ' + (t === 'konfetti' ? 'fx-konfetti' : 'fx-funke');
+      if (t === 'konfetti') e.style.background = ['#ffd36b', '#ff6cb5', '#6ee7ff', '#a3ff8f', '#8b6cff'][i % 5];
+      else e.textContent = '✨';
+      const box = $('answer-box').getBoundingClientRect(), cb = card.getBoundingClientRect();
+      e.style.left = (box.left - cb.left + box.width / 2) + 'px';
+      e.style.top = (box.top - cb.top + box.height / 2) + 'px';
+      e.style.setProperty('--dx', (Math.random() * 240 - 120) + 'px');
+      e.style.setProperty('--dy', (Math.random() * -160 - 30) + 'px');
+      e.style.setProperty('--r', (Math.random() * 540 - 270) + 'deg');
+      card.appendChild(e);
+      setTimeout(() => e.remove(), 900);
+    }
   }
 
   // ---------------- Runde ----------------
@@ -375,6 +470,7 @@
       greenBefore: new Set(Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green')),
       kanalBefore: kanalState()
     };
+    applyLayout(offline ? {} : state.round.kanalBefore.layout);
     renderDots();
     show('play');
     nextQuestion();
@@ -477,9 +573,8 @@
 
     // lokale Statistik sofort nachführen (Server rechnet gleich); offline wird nichts verändert
     if (!R.offline) {
-      const st = state.stats[R.current.fact] || { attempts: 0, correct: 0, fast: 0, streak: 0 };
-      st.attempts++; st.correct += correct ? 1 : 0; st.fast += fast ? 1 : 0;
-      st.streak = fast ? st.streak + 1 : 0; st.last_correct = correct; st.last_ms = ms;
+      const st = Facts.applyAnswer(state.stats[R.current.fact], correct, fast, state.settings.ziel);
+      st.last_ms = ms;
       state.stats[R.current.fact] = st;
     }
 
@@ -492,6 +587,7 @@
     } else if (correct && fast) {
       box.className = 'answer-box ok';
       $('feedback').textContent = '✓ Super!';
+      trefferEffekt();
     } else if (correct) {
       box.className = 'answer-box ok';
       $('feedback').textContent = '✓ Richtig, aber noch zu langsam (' + fmt(ms / 1000) + ' statt ' + fmt(limit) + ' Sek.)';
@@ -573,24 +669,29 @@
     }
     // Stream-Recap
     const c0 = R.kanalBefore, c1 = kanalState();
+    const ev = (state.pendingEvents || []); state.pendingEvents = [];
     const diff = c1.followers - c0.followers;
-    const neueItems = c1.neu.map(id => Kanal.ITEMS.find(x => x.id === id).name);
-    const verloren = [...R.greenBefore].filter(k => Facts.status(state.stats[k], state.settings.ziel) !== 'green').length;
+    const plus = ev.filter(e => e.typ === 'punkt' || e.typ === 'bonus');
+    const verlust = ev.filter(e => e.typ === 'verlust');
     const nowGreenAfter = Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green' && !R.greenBefore.has(k));
+    const wackelnNeu = [...R.greenBefore].filter(k => Facts.status(state.stats[k], state.settings.ziel) !== 'green').length;
     $('recap').innerHTML =
       '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR) + '</div>' +
       '<div class="grow"><div class="muted small">@' + esc(Kanal.kanalName(state.me.nickname)) + ', Stream-Recap</div>' +
       '<b class="big ' + (diff >= 0 ? 'plus' : 'minus') + '">' + (diff >= 0 ? '+' : '−') + Kanal.fmtFollower(Math.abs(diff)) + ' Follower</b>' +
       (c1.titel !== c0.titel ? '<div>🎉 Du bist jetzt <b>' + esc(c1.titel) + '</b>!</div>' : '') +
-      (neueItems.length ? '<div>🎁 Neu im Setup: <b>' + esc(neueItems.join(', ')) + '</b></div>' : '') +
-      (diff < 0 ? '<div class="small muted">Ein paar Leute machen Pause. Mach die Rechnungen wieder grün, dann kommen sie zurück 💜</div>' : '') +
-      (diff === 0 ? '<div class="small muted">Alles grün gehalten, deine Community bleibt dir treu 💜 Neue Follower gibt es für neue grüne Rechnungen.</div>' : '') +
+      plus.map(e => '<div>⭐ +1 Upgrade-Punkt: ' + (e.typ === 'punkt' ? 'die ' + e.reihe + 'er-Reihe (Stufe ' + e.stufe + ') ist komplett grün!' : esc(e.grund)) + '</div>').join('') +
+      (plus.length ? '<div class="small muted">Im 🛒 Upgrade-Shop kannst du die Punkte ausgeben.</div>' : '') +
+      verlust.map(e => '<div class="minus">💥 ' + (e.upgrade ? '«' + esc(e.upgrade) + '» ist weg' : e.punkt ? '1 Upgrade-Punkt ist weg' : 'Die Reihe ist nicht mehr grün') +
+        ', weil die ' + e.reihe + 'er-Reihe (Stufe ' + e.stufe + ') wackelt. Mach sie wieder grün, dann bekommst du den Punkt zurück 💜</div>').join('') +
+      (!verlust.length && c1.warnUpgrade ? '<div class="small" style="color:#fca5a5">⚠️ «' + esc(c1.warnUpgrade.name) + '» blinkt rot: Eine Reihe wackelt. Übe sie, sonst ist es weg.</div>' : '') +
+      (diff === 0 && !plus.length && !verlust.length ? '<div class="small muted">Alles grün gehalten, deine Community bleibt dir treu 💜 Neue Follower gibt es für neue grüne Rechnungen.</div>' : '') +
       '</div>';
-    if (c1.neu.length) { state.kanal = Object.assign({}, state.kanal, { got: c1.got }); saveProfile(null, state.kanal); }
     state.chat = Kanal.recapChat({
-      neuGruen: nowGreenAfter.map(k => Facts.shortText(k)), neueItems,
+      neuGruen: nowGreenAfter.map(k => Facts.shortText(k)),
+      punkte: plus.length, verlust: verlust.length, warn: !!c1.warnUpgrade,
       neuerTitel: c1.titel !== c0.titel && c1.followers > c0.followers ? c1.titel : null,
-      verloren, wocheTage: c1.wocheTage,
+      verloren: wackelnNeu, wocheTage: c1.wocheTage,
       richtig: R.results.filter(r => r.correct).length, aufgaben: R.results.length
     });
     state.round = null;

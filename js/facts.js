@@ -108,18 +108,41 @@
   }
 
   // Status einer Rechnung für eine Person
-  // none = noch nie, red = zuletzt falsch, orange = richtig, aber noch nicht automatisiert, green = sitzt
+  // none = noch nie, red = zuletzt falsch, orange = noch nicht automatisiert bzw. wackelt, green = sitzt
+  // Grün ist «stabil»: erst 2 Fehler hintereinander machen eine grüne Rechnung gelb.
+  function istGruen(stat, ziel) {
+    if (!stat) return false;
+    return ('gruen' in stat) ? !!stat.gruen : stat.streak >= (ziel || 3);
+  }
+  function wackelt(stat, ziel) {
+    return !!(stat && stat.war_gruen && !istGruen(stat, ziel));
+  }
   function status(stat, ziel) {
     if (!stat || !stat.attempts) return 'none';
-    if (stat.streak >= (ziel || 3)) return 'green';
+    if (istGruen(stat, ziel)) return 'green';
+    if (stat.war_gruen) return (stat.falsch_seit_gruen || 0) > 3 ? 'red' : 'orange';
     if (stat.last_correct === false) return 'red';
     return 'orange';
+  }
+
+  // Eine Antwort verbuchen (gleiche Regeln wie in der Datenbank)
+  function applyAnswer(stat, correct, fast, ziel) {
+    const st = Object.assign({ attempts: 0, correct: 0, fast: 0, streak: 0, gruen: false, war_gruen: false, miss_streak: 0, falsch_seit_gruen: 0 }, stat || {});
+    if (!('gruen' in (stat || {})) && stat) { st.gruen = stat.streak >= (ziel || 3); st.war_gruen = st.gruen; }
+    st.attempts++; st.correct += correct ? 1 : 0; st.fast += fast ? 1 : 0;
+    st.streak = fast ? st.streak + 1 : 0;
+    st.miss_streak = fast ? 0 : (st.miss_streak || 0) + 1;
+    if (fast && st.streak >= (ziel || 3)) { st.gruen = true; st.war_gruen = true; st.falsch_seit_gruen = 0; }
+    if (!correct && st.war_gruen) st.falsch_seit_gruen = (st.falsch_seit_gruen || 0) + 1;
+    if (!fast && st.gruen && st.miss_streak >= 2) st.gruen = false;
+    st.last_correct = correct;
+    return st;
   }
 
   const STATUS_TEXT = {
     none: 'noch nicht geübt',
     red: 'zuletzt falsch',
-    orange: 'richtig, aber noch zu langsam oder zu wenig oft',
+    orange: 'noch nicht automatisiert oder wackelt',
     green: 'automatisiert'
   };
 
@@ -171,6 +194,6 @@
 
   window.Facts = {
     DEFAULT_SETTINGS, STUFEN, withDefaults, key, parse, stufeOf, stufeFacts, allFacts, activeStufen,
-    question, label, shortText, tipp, istLeicht, status, STATUS_TEXT, stufeShare, shareColor, zeitlimit, escapeHtml
+    question, label, shortText, tipp, istLeicht, status, istGruen, wackelt, applyAnswer, STATUS_TEXT, stufeShare, shareColor, zeitlimit, escapeHtml
   };
 })();

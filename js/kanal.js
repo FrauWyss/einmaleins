@@ -3,55 +3,78 @@
 (function () {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // ---------------- Gegenstände ----------------
-  // stufe + reihe: welche grüne Reihe den Gegenstand freischaltet
-  // (Stufen 1 und 2: Reihen 1 bis 10; Stufen 3 und 4: Reihen 11 bis 20)
-  const ITEMS = [
-    // Stufe 1: Basics
-    { id: 'monitor', name: 'Bildschirm', stufe: 1, reihe: 1 },
-    { id: 'stuhl', name: 'Gaming-Stuhl', stufe: 1, reihe: 2 },
-    { id: 'mikro', name: 'Mikrofon', stufe: 1, reihe: 3 },
-    { id: 'webcam', name: 'Webcam', stufe: 1, reihe: 4 },
-    { id: 'headset', name: 'Headset', stufe: 1, reihe: 5 },
-    { id: 'ringlicht', name: 'Ringlicht', stufe: 1, reihe: 6 },
-    { id: 'led', name: 'LED-Streifen', stufe: 1, reihe: 7 },
-    { id: 'monitor2', name: 'Zweiter Bildschirm', stufe: 1, reihe: 8 },
-    { id: 'poster', name: 'Poster', stufe: 1, reihe: 9 },
-    { id: 'tastatur', name: 'RGB-Tastatur', stufe: 1, reihe: 10 },
-    // Stufe 2: Style
-    { id: 'neon', name: 'Neon-Schild mit Kanalname', stufe: 2, reihe: 1 },
-    { id: 'pflanze', name: 'Pflanze', stufe: 2, reihe: 2 },
-    { id: 'sitzsack', name: 'Sitzsack', stufe: 2, reihe: 3 },
-    { id: 'lavalampe', name: 'Lavalampe', stufe: 2, reihe: 4 },
-    { id: 'regal', name: 'Regal mit Figuren', stufe: 2, reihe: 5 },
-    { id: 'teppich', name: 'Teppich', stufe: 2, reihe: 6 },
-    { id: 'katze', name: 'Katze', stufe: 2, reihe: 7 },
-    { id: 'fenster', name: 'Fenster mit Skyline', stufe: 2, reihe: 8 },
-    { id: 'kuehlschrank', name: 'Mini-Kühlschrank', stufe: 2, reihe: 9 },
-    { id: 'pluesch', name: 'Plüschtier', stufe: 2, reihe: 10 },
-    // Stufe 3: Profi
-    { id: 'kamera', name: 'Profi-Kamera', stufe: 3, reihe: 11 },
-    { id: 'studiomikro', name: 'Studio-Mikro mit Schwenkarm', stufe: 3, reihe: 12 },
-    { id: 'paneele', name: 'Akustik-Paneele', stufe: 3, reihe: 13 },
-    { id: 'ultrawide', name: 'Ultrawide-Bildschirm', stufe: 3, reihe: 14 },
-    { id: 'pc', name: 'PC mit RGB', stufe: 3, reihe: 15 },
-    { id: 'merch', name: 'Merch-Regal', stufe: 3, reihe: 16 },
-    { id: 'studiolicht', name: 'Studio-Lampen', stufe: 3, reihe: 17 },
-    { id: 'mischpult', name: 'Mischpult', stufe: 3, reihe: 18 },
-    { id: 'vr', name: 'VR-Brille', stufe: 3, reihe: 19 },
-    { id: 'pokale', name: 'Pokale', stufe: 3, reihe: 20 },
-    // Stufe 4: Legende
-    { id: 'fanart', name: 'Fan-Art-Wand', stufe: 4, reihe: 11 },
-    { id: 'disco', name: 'Discokugel', stufe: 4, reihe: 12 },
-    { id: 'lichterkette', name: 'Lichterkette', stufe: 4, reihe: 13 },
-    { id: 'aquarium', name: 'Aquarium', stufe: 4, reihe: 14 },
-    { id: 'goldstuhl', name: 'Goldener Stuhl', stufe: 4, reihe: 15 },
-    { id: 'drohne', name: 'Drohne', stufe: 4, reihe: 16 },
-    { id: 'konfetti', name: 'Konfetti', stufe: 4, reihe: 17 },
-    { id: 'pokal', name: 'Riesenpokal', stufe: 4, reihe: 18 },
-    { id: 'krone', name: 'Krone', stufe: 4, reihe: 19 },
-    { id: 'loft', name: 'Umzug ins Loft', stufe: 4, reihe: 20 }
+  // ---------------- Upgrades ----------------
+  // Zwei Bereiche: «setup» (im Stream-Zimmer sichtbar) und «layout» (beim Online-Üben).
+  // Jede Kategorie hat Stufen, die man nacheinander mit Upgrade-Punkten kauft.
+  // kumulativ: true = höhere Stufen behalten die Gegenstände der tieferen (z. B. Wanddeko).
+  const KOSTEN = [1, 1, 2, 2, 3];
+  const UPGRADES = [
+    { id: 'mikro', bereich: 'setup', icon: '🎙️', name: 'Mikrofon und Audio', stufen: [
+      { name: 'Headset', ids: ['headset'] },
+      { name: 'Tisch-Mikro', ids: ['headset', 'mikro'] },
+      { name: 'Studio-Mikro am Schwenkarm', ids: ['headset', 'studiomikro'] },
+      { name: 'Mischpult', ids: ['headset', 'studiomikro', 'mischpult'] }] },
+    { id: 'bildschirme', bereich: 'setup', icon: '🖥️', name: 'Bildschirme', stufen: [
+      { name: 'Laptop', ids: ['laptop'] },
+      { name: 'Bildschirm mit Webcam', ids: ['monitor', 'webcam'] },
+      { name: 'Zweiter Bildschirm', ids: ['monitor', 'webcam', 'monitor2'] },
+      { name: 'Ultrawide-Bildschirm', ids: ['ultrawide', 'webcam', 'monitor2'] },
+      { name: 'Gaming-PC und Profi-Kamera', ids: ['ultrawide', 'webcam', 'monitor2', 'pc', 'kamera'] }] },
+    { id: 'licht', bereich: 'setup', icon: '💡', name: 'Beleuchtung', kumulativ: true, stufen: [
+      { name: 'Schreibtischlampe', ids: ['schreibtischlampe'] },
+      { name: 'Ringlicht', ids: ['ringlicht'] },
+      { name: 'LED-Streifen', ids: ['led'] },
+      { name: 'Studio-Leuchten', ids: ['studiolicht'] },
+      { name: 'Neon-Schild mit Kanalname', ids: ['neon'] }] },
+    { id: 'moebel', bereich: 'setup', icon: '🪑', name: 'Tisch und Stuhl', stufen: [
+      { name: 'Bürostuhl', ids: ['buerostuhl'] },
+      { name: 'Gaming-Stuhl', ids: ['stuhl'] },
+      { name: 'Gaming-Tisch mit RGB', ids: ['stuhl', 'rgbtisch', 'kuehlschrank'] },
+      { name: 'Goldener Thron', ids: ['goldstuhl', 'krone', 'rgbtisch', 'kuehlschrank'] }] },
+    { id: 'tastatur', bereich: 'setup', icon: '⌨️', name: 'Tastatur und Maus', stufen: [
+      { name: 'Tastatur und Maus', ids: ['tastatur_einfach'] },
+      { name: 'Gaming-Tastatur', ids: ['tastatur_gaming'] },
+      { name: 'RGB-Tastatur mit Mauspad', ids: ['tastatur'] }] },
+    { id: 'wand', bereich: 'setup', icon: '🖼️', name: 'Wanddeko', kumulativ: true, stufen: [
+      { name: 'Poster', ids: ['poster'] },
+      { name: 'Regal mit Figuren', ids: ['regal', 'pluesch'] },
+      { name: 'Akustik-Paneele', ids: ['paneele'] },
+      { name: 'Fan-Art, Pokale und Merch', ids: ['fanart', 'pokale', 'merch'] }] },
+    { id: 'gemuetlich', bereich: 'setup', icon: '🪴', name: 'Gemütlich', kumulativ: true, stufen: [
+      { name: 'Pflanze', ids: ['pflanze'] },
+      { name: 'Sitzsack und Teppich', ids: ['sitzsack', 'teppich'] },
+      { name: 'Katze', ids: ['katze'] },
+      { name: 'Lichterkette und Discokugel', ids: ['lichterkette', 'disco'] }] },
+    { id: 'raum', bereich: 'setup', icon: '🏙️', name: 'Raum', kosten: [2, 4], stufen: [
+      { name: 'Fenster mit Skyline', ids: ['fenster'] },
+      { name: 'Loft mit Drohne', ids: ['loft', 'drohne'] }] },
+    // Mein Layout (beim Online-Üben)
+    { id: 'tasten', bereich: 'layout', icon: '🔢', name: 'Tasten', stufen: [
+      { name: 'Farbige Tasten', v: 'farbig' }, { name: 'Neon-Tasten', v: 'neon' }, { name: 'Glas-Tasten', v: 'glas' }] },
+    { id: 'hintergrund', bereich: 'layout', icon: '🌌', name: 'Hintergrund', stufen: [
+      { name: 'Farbverlauf', v: 'verlauf' }, { name: 'Nachthimmel', v: 'nacht' }, { name: 'Synthwave', v: 'synthwave' }] },
+    { id: 'zeitbalken', bereich: 'layout', icon: '⏱️', name: 'Zeitbalken', stufen: [
+      { name: 'Regenbogen', v: 'regenbogen' }, { name: 'Feuer', v: 'feuer' }, { name: 'Laser', v: 'laser' }] },
+    { id: 'treffer', bereich: 'layout', icon: '✨', name: 'Treffer-Effekt', stufen: [
+      { name: 'Aufleuchten', v: 'leuchten' }, { name: 'Funken', v: 'funken' }, { name: 'Konfetti', v: 'konfetti' }] },
+    { id: 'facecam', bereich: 'layout', icon: '📷', name: 'Facecam', kosten: [2], stufen: [
+      { name: 'Facecam mit deinem Avatar', v: 'an' }] },
+    { id: 'livechat', bereich: 'layout', icon: '💬', name: 'Live-Chat beim Üben', kosten: [2], stufen: [
+      { name: 'Live-Chat und Follower-Zähler', v: 'an' }] }
   ];
+  const UPG = {};
+  UPGRADES.forEach(u => { UPG[u.id] = u; });
+  function kosten(u, stufe) { return (u.kosten || KOSTEN)[stufe - 1] || 3; }
+
+  // Für Symbolbilder im Shop: welche Szene-Teile kommen mit dieser Stufe neu dazu?
+  function neueIds(u, stufe) {
+    const st = u.stufen[stufe - 1];
+    if (!st || !st.ids) return [];
+    if (u.kumulativ || stufe === 1) return st.ids;
+    const vorher = new Set(u.stufen[stufe - 2].ids);
+    const neu = st.ids.filter(x => !vorher.has(x));
+    return neu.length ? neu : st.ids;
+  }
 
   // ---------------- Ruhm ----------------
   const RUHM = [
@@ -331,58 +354,81 @@
     s += W('aquarium', '<rect x="258" y="212" width="40" height="30" rx="2" fill="#4fb3d9" opacity=".55" stroke="#9fd8ee"/><rect x="258" y="242" width="40" height="4" fill="#222"/>' +
       '<path d="M268 226 l6 -4 v8z" fill="#ff9a3c"/><circle cx="276" cy="226" r="3" fill="#ff9a3c"/><path d="M284 232 l5 -3 v6z" fill="#ffd36b"/><circle cx="290" cy="232" r="2.4" fill="#ffd36b"/>');
 
-    // Schreibtisch (immer da)
-    s += '<g class="desk"><rect x="55" y="212" width="6" height="50" fill="#3e3025"/><rect x="244" y="212" width="6" height="50" fill="#3e3025"/>' +
-      '<rect x="45" y="203" width="215" height="10" rx="2" fill="#5a4636"/></g>';
-    if (has('led')) s += '<rect x="50" y="213" width="205" height="2" fill="' + led + '" opacity=".9"/>';
-    // Mini-Kühlschrank / PC unter dem Tisch
-    s += W('kuehlschrank', '<rect x="66" y="222" width="30" height="34" rx="3" fill="#e9e6e0"/><rect x="66" y="232" width="30" height="1.5" fill="#bbb"/><rect x="90" y="236" width="2" height="8" fill="#999"/><circle cx="81" cy="227" r="2.5" fill="#ff6cb5"/>');
-    s += W('pc', '<rect x="206" y="214" width="30" height="46" rx="3" fill="#15151b" stroke="#333"/><rect x="210" y="218" width="18" height="38" rx="2" fill="' + led + '" opacity=".35"/>' +
-      '<circle cx="219" cy="228" r="6" fill="none" stroke="#6ee7ff" stroke-width="2"/><circle cx="219" cy="246" r="6" fill="none" stroke="#ff6cb5" stroke-width="2"/>');
+    // Schreibtisch (immer da), breiter, damit rechts neben dem Avatar alles Platz hat
+    const rgbTisch = has('rgbtisch');
+    s += '<g class="desk"><rect x="40" y="212" width="6" height="50" fill="#3e3025"/><rect x="284" y="212" width="6" height="50" fill="#3e3025"/>' +
+      '<rect x="30" y="203" width="268" height="10" rx="2" fill="' + (rgbTisch ? '#1d1d24' : '#5a4636') + '"/></g>';
+    if (rgbTisch) s += W('rgbtisch', '<rect x="30" y="211" width="268" height="3" rx="1" fill="url(#rgb)"/><rect x="30" y="209" width="268" height="8" fill="url(#rgb)" opacity=".35" filter="url(#glow)"/>');
+    if (has('led')) s += '<rect x="35" y="214" width="258" height="2" fill="' + led + '" opacity=".9"/>';
+    // Unter dem Tisch: PC und Mini-Kühlschrank (rechts, nicht vom Stuhl verdeckt)
+    s += W('pc', '<rect x="196" y="214" width="30" height="46" rx="3" fill="#15151b"/><rect x="200" y="218" width="18" height="38" rx="2" fill="' + led + '" opacity=".35"/>' +
+      '<circle cx="209" cy="228" r="6" fill="none" stroke="#6ee7ff" stroke-width="2"/><circle cx="209" cy="246" r="6" fill="none" stroke="#ff6cb5" stroke-width="2"/>');
+    s += W('kuehlschrank', '<rect x="236" y="222" width="30" height="34" rx="3" fill="#e9e6e0"/><rect x="236" y="232" width="30" height="1.5" fill="#bbb"/><rect x="260" y="236" width="2" height="8" fill="#999"/><circle cx="251" cy="227" r="2.5" fill="#ff6cb5"/>');
 
-    // Auf dem Tisch
-    if (!has('monitor') && !has('ultrawide')) {
+    // Auf dem Tisch (Mitte bei x=178, rechts vom Avatar)
+    const bild = has('ultrawide') ? 'ultrawide' : has('monitor') ? 'monitor' : has('laptop') ? 'laptop' : null;
+    if (!bild) {
       // Newcomer: Handy auf Bücherstapel
-      s += '<rect x="128" y="195" width="44" height="8" rx="1" fill="#c0504d"/><rect x="131" y="187" width="38" height="8" rx="1" fill="#4f81bd"/><rect x="129" y="180" width="41" height="7" rx="1" fill="#9bbb59"/>' +
-        '<rect x="141" y="146" width="18" height="34" rx="3" fill="#111" stroke="#555"/><rect x="143" y="150" width="14" height="26" rx="1" fill="#2a2a3a"/><circle cx="150" cy="148" r="1" fill="#6ee7ff"/>';
+      s += '<g transform="translate(28 0)"><rect x="128" y="195" width="44" height="8" rx="1" fill="#c0504d"/><rect x="131" y="187" width="38" height="8" rx="1" fill="#4f81bd"/><rect x="129" y="180" width="41" height="7" rx="1" fill="#9bbb59"/>' +
+        '<rect x="141" y="146" width="18" height="34" rx="3" fill="#111" stroke="#555"/><rect x="143" y="150" width="14" height="26" rx="1" fill="#2a2a3a"/><circle cx="150" cy="148" r="1" fill="#6ee7ff"/></g>';
     }
+    s += W('laptop', '<path d="M156 170 h44 a2 2 0 0 1 2 2 v26 h-48 v-26 a2 2 0 0 1 2 -2z" fill="#2a2a33"/><rect x="157" y="172" width="42" height="24" fill="url(#screen)"/>' +
+      '<path d="M146 198 h66 l-4 6 h-58z" fill="#c9ccd6"/><rect x="170" y="199" width="18" height="2" rx="1" fill="#9aa0ad"/>');
     if (has('ultrawide')) {
-      s += W('ultrawide', '<rect x="92" y="140" width="112" height="56" rx="3" fill="#0b0b10" stroke="#555"/><rect x="95" y="143" width="106" height="50" fill="url(#screen)"/>' +
-        '<path d="M95 180 l18 -14 l14 10 l20 -18 l18 12 l20 -6 l16 8 v21 h-106z" fill="#000" opacity=".25"/><rect x="144" y="196" width="10" height="7" fill="#333"/>');
+      s += W('ultrawide', '<rect x="124" y="140" width="112" height="56" rx="3" fill="#0b0b10" stroke="#555"/><rect x="127" y="143" width="106" height="50" fill="url(#screen)"/>' +
+        '<path d="M127 180 l18 -14 l14 10 l20 -18 l18 12 l20 -6 l16 8 v21 h-106z" fill="#000" opacity=".25"/><rect x="176" y="196" width="10" height="7" fill="#333"/>');
     } else {
-      s += W('monitor', '<rect x="110" y="146" width="80" height="52" rx="3" fill="#0b0b10" stroke="#555"/><rect x="113" y="149" width="74" height="46" fill="url(#screen)"/>' +
-        '<path d="M113 182 l16 -12 l14 9 l18 -16 l26 18 v14 h-74z" fill="#000" opacity=".25"/><rect x="146" y="198" width="8" height="5" fill="#333"/>');
+      s += W('monitor', '<rect x="138" y="146" width="80" height="52" rx="3" fill="#0b0b10" stroke="#555"/><rect x="141" y="149" width="74" height="46" fill="url(#screen)"/>' +
+        '<path d="M141 182 l16 -12 l14 9 l18 -16 l26 18 v14 h-74z" fill="#000" opacity=".25"/><rect x="174" y="198" width="8" height="5" fill="#333"/>');
     }
-    s += W('webcam', '<rect x="141" y="' + (has('ultrawide') ? 134 : 140) + '" width="18" height="7" rx="3" fill="#222"/><circle cx="150" cy="' + (has('ultrawide') ? 137.5 : 143.5) + '" r="2" fill="#4fb3d9"/><circle cx="156" cy="' + (has('ultrawide') ? 137.5 : 143.5) + '" r="1" fill="#ff4d4d"/>');
-    s += W('monitor2', '<rect x="198" y="156" width="46" height="40" rx="3" fill="#0b0b10" stroke="#555"/><rect x="201" y="159" width="40" height="34" fill="#1d1d26"/>' +
-      '<g fill="#8b6cff"><rect x="204" y="163" width="26" height="3" rx="1"/><rect x="204" y="169" width="32" height="3" rx="1" fill="#ff6cb5"/><rect x="204" y="175" width="20" height="3" rx="1" fill="#6ee7ff"/><rect x="204" y="181" width="28" height="3" rx="1"/></g><rect x="218" y="196" width="6" height="7" fill="#333"/>');
-    s += W('tastatur', '<rect x="118" y="198" width="64" height="6" rx="2" fill="#1a1a22"/><rect x="120" y="199.5" width="60" height="3" rx="1" fill="url(#rgb)"/><ellipse cx="192" cy="201" rx="5" ry="3" fill="#1a1a22" stroke="' + led + '"/>');
+    const camY = has('ultrawide') ? 134 : 140;
+    s += W('webcam', '<rect x="169" y="' + camY + '" width="18" height="7" rx="3" fill="#222"/><circle cx="178" cy="' + (camY + 3.5) + '" r="2" fill="#4fb3d9"/><circle cx="184" cy="' + (camY + 3.5) + '" r="1" fill="#ff4d4d"/>');
+    const m2 = has('ultrawide') ? 40 : 28;
+    s += W('monitor2', '<g transform="translate(' + m2 + ' 0)"><rect x="198" y="156" width="46" height="40" rx="3" fill="#0b0b10" stroke="#555"/><rect x="201" y="159" width="40" height="34" fill="#1d1d26"/>' +
+      '<g fill="#8b6cff"><rect x="204" y="163" width="26" height="3" rx="1"/><rect x="204" y="169" width="32" height="3" rx="1" fill="#ff6cb5"/><rect x="204" y="175" width="20" height="3" rx="1" fill="#6ee7ff"/><rect x="204" y="181" width="28" height="3" rx="1"/></g><rect x="218" y="196" width="6" height="7" fill="#333"/></g>');
+    // Tastaturen (gross und vorne an der Tischkante, gut sichtbar)
+    const keys = (x0, y0, w, cols, col) => {
+      let k = '';
+      for (let r = 0; r < 2; r++) for (let c = 0; c < cols; c++) k += '<rect x="' + (x0 + 2 + c * (w - 4) / cols) + '" y="' + (y0 + 1.6 + r * 3) + '" width="' + ((w - 4) / cols - 1) + '" height="2.2" rx=".4" fill="' + (typeof col === 'function' ? col(r, c) : col) + '"/>';
+      return k;
+    };
+    s += W('tastatur_einfach', '<rect x="140" y="199" width="72" height="8" rx="2" fill="#e4e5ea"/>' + keys(140, 199, 72, 14, '#ffffff') +
+      '<ellipse cx="224" cy="203" rx="5" ry="3.5" fill="#e4e5ea"/>');
+    s += W('tastatur_gaming', '<rect x="140" y="199" width="72" height="8" rx="2" fill="#1a1a22"/>' + keys(140, 199, 72, 14, (r, c) => (c >= 2 && c <= 4) ? led : '#3a3a46') +
+      '<path d="M218 203 q0 -5 6 -5 q6 0 6 5 q0 4 -6 4 q-6 0 -6 -4z" fill="#1a1a22"/><rect x="223" y="199" width="2" height="3" fill="' + led + '"/>');
+    s += W('tastatur', '<rect x="132" y="205" width="104" height="4" rx="1.5" fill="#26262e"/><rect x="140" y="199" width="72" height="8" rx="2" fill="#15151b"/>' +
+      keys(140, 199, 72, 14, (r, c) => ['#ff4d4d', '#ffd36b', '#a3ff8f', '#6ee7ff', '#8b6cff', '#ff6cb5'][Math.floor(c / 2.4) % 6]) +
+      '<path d="M218 203 q0 -5 6 -5 q6 0 6 5 q0 4 -6 4 q-6 0 -6 -4z" fill="#15151b"/><path d="M219 205 q5 2 10 0" stroke="url(#rgb)" stroke-width="1.2" fill="none"/>');
+    // Mikrofone
     if (!has('studiomikro')) {
-      s += W('mikro', '<rect x="72" y="200" width="14" height="3" rx="1" fill="#222"/><rect x="78" y="176" width="2" height="24" fill="#333"/><rect x="73" y="160" width="12" height="20" rx="6" fill="#3a3a44"/><path d="M75 166 h8 M75 170 h8 M75 174 h8" stroke="#222"/>');
+      s += W('mikro', '<g transform="translate(56 0)"><rect x="72" y="200" width="14" height="3" rx="1" fill="#222"/><rect x="78" y="176" width="2" height="24" fill="#333"/><rect x="73" y="160" width="12" height="20" rx="6" fill="#3a3a44"/><path d="M75 166 h8 M75 170 h8 M75 174 h8" stroke="#222"/></g>');
     }
-    s += W('studiomikro', '<rect x="48" y="196" width="6" height="8" fill="#222"/><path d="M51 196 L66 150 L96 140" stroke="#333" stroke-width="3" fill="none"/><circle cx="66" cy="150" r="2.5" fill="#555"/>' +
-      '<rect x="92" y="128" width="12" height="24" rx="6" fill="#1b1b22" stroke="#555"/><circle cx="98" cy="140" r="9" fill="none" stroke="#555" stroke-dasharray="2 2"/>');
-    s += W('headset', '<rect x="96" y="200" width="10" height="3" fill="#222"/><rect x="100" y="184" width="2" height="16" fill="#333"/><path d="M92 186 q9 -14 18 0" stroke="#2a2a33" stroke-width="3" fill="none"/>' +
-      '<rect x="89" y="184" width="6" height="10" rx="2" fill="' + led + '"/><rect x="107" y="184" width="6" height="10" rx="2" fill="' + led + '"/>');
-    s += W('lavalampe', '<path d="M248 203 h10 l-2 -6 h-6z" fill="#555"/><path d="M249 197 l2 -20 h4 l2 20z" fill="#ff6cb5" opacity=".8"/><circle cx="253" cy="186" r="2" fill="#ffd36b"/><circle cx="252" cy="193" r="1.5" fill="#ffd36b"/><path d="M251 177 h4 l-1 -3 h-2z" fill="#555"/>');
-    s += W('mischpult', '<rect x="58" y="196" width="32" height="8" rx="1" fill="#2a2a33"/><g fill="#6ee7ff"><rect x="62" y="198" width="2" height="4"/><rect x="68" y="199" width="2" height="3"/></g><g fill="#ff6cb5"><rect x="74" y="198" width="2" height="4"/><rect x="80" y="199" width="2" height="3"/></g>');
-    s += W('vr', '<rect x="176" y="194" width="20" height="9" rx="3" fill="#f2f2f4"/><rect x="178" y="196" width="16" height="5" rx="2" fill="#1a1a22"/><path d="M176 198 h-4 M196 198 h4" stroke="#999"/>');
+    s += W('studiomikro', '<rect x="286" y="194" width="8" height="10" fill="#222"/><path d="M290 194 L266 128 L128 168" stroke="#333" stroke-width="3" fill="none"/><circle cx="266" cy="128" r="2.5" fill="#555"/>' +
+      '<rect x="118" y="160" width="12" height="24" rx="6" fill="#1b1b22" stroke="#555"/><path d="M120 166 h8 M120 170 h8 M120 174 h8" stroke="#444"/><circle cx="111" cy="172" r="8" fill="#000" fill-opacity=".25" stroke="#555" stroke-dasharray="2 2"/>');
+    if (has('headset')) {
+      PARTS.headset = '<path d="M92 186 q9 -14 18 0" stroke="#2a2a33" stroke-width="3" fill="none"/>' +
+        '<rect x="89" y="184" width="6" height="10" rx="2" fill="' + led + '"/><rect x="107" y="184" width="6" height="10" rx="2" fill="' + led + '"/>';
+    }
+    s += W('mischpult', '<g transform="translate(176 0)"><rect x="58" y="196" width="32" height="8" rx="1" fill="#2a2a33"/><g fill="#6ee7ff"><rect x="62" y="198" width="2" height="4"/><rect x="68" y="199" width="2" height="3"/></g><g fill="#ff6cb5"><rect x="74" y="198" width="2" height="4"/><rect x="80" y="199" width="2" height="3"/></g></g>');
+    // Schreibtischlampe (ganz rechts)
+    s += W('schreibtischlampe', '<path d="M228 176 L262 200 L236 200z" fill="#fff6d8" opacity=".12"/>' +
+      '<ellipse cx="288" cy="202" rx="8" ry="2.5" fill="#2a2a33"/><path d="M288 200 L280 172 L262 168" stroke="#2a2a33" stroke-width="2.5" fill="none"/>' +
+      '<path d="M254 164 l12 -2 l2 9 l-12 3z" fill="#2a2a33"/><circle cx="257" cy="173" r="2" fill="#fff6d8"/>');
 
-    // Profi-Kamera auf Stativ (vorne links)
-    s += W('kamera', '<path d="M62 360 L74 300 L86 360 M74 300 v60" stroke="#222" stroke-width="2.5" fill="none"/><rect x="60" y="282" width="30" height="18" rx="3" fill="#1b1b22"/>' +
-      '<circle cx="90" cy="291" r="7" fill="#2a2a33" stroke="#555"/><circle cx="90" cy="291" r="3" fill="#4fb3d9"/><circle cx="65" cy="286" r="1.5" fill="#ff4d4d"/>');
+    // Profi-Kamera auf Stativ (vorne, rechts vom Stuhl)
+    s += W('kamera', '<g transform="translate(118 0)"><path d="M62 360 L74 300 L86 360 M74 300 v60" stroke="#222" stroke-width="2.5" fill="none"/><rect x="60" y="282" width="30" height="18" rx="3" fill="#1b1b22"/>' +
+      '<circle cx="90" cy="291" r="7" fill="#2a2a33" stroke="#555"/><circle cx="90" cy="291" r="3" fill="#4fb3d9"/><circle cx="65" cy="286" r="1.5" fill="#ff4d4d"/></g>');
     // Teppich
     s += W('teppich', '<ellipse cx="150" cy="335" rx="118" ry="26" fill="' + led + '" opacity=".35"/><ellipse cx="150" cy="335" rx="100" ry="20" fill="none" stroke="#fff" stroke-opacity=".15" stroke-dasharray="4 4"/>');
     // Sitzsack und Katze (vorne rechts)
-    s += W('sitzsack', '<path d="M226 330 q-6 -40 30 -46 q36 4 36 46 q-30 12 -66 0z" fill="#ff6cb5"/><path d="M236 304 q18 -10 40 2" stroke="#fff" stroke-opacity=".25" fill="none" stroke-width="2"/>');
-    s += W('katze', '<g transform="translate(' + (has('sitzsack') ? '258 296' : '255 330') + ')"><ellipse cx="0" cy="0" rx="14" ry="7" fill="#f0a05a"/><circle cx="12" cy="-3" r="6" fill="#f0a05a"/>' +
+    s += W('sitzsack', '<g transform="translate(10 6)"><path d="M226 330 q-6 -40 30 -46 q36 4 36 46 q-30 12 -66 0z" fill="#ff6cb5"/><path d="M236 304 q18 -10 40 2" stroke="#fff" stroke-opacity=".25" fill="none" stroke-width="2"/></g>');
+    s += W('katze', '<g transform="translate(' + (has('sitzsack') ? '268 302' : '262 330') + ')"><ellipse cx="0" cy="0" rx="14" ry="7" fill="#f0a05a"/><circle cx="12" cy="-3" r="6" fill="#f0a05a"/>' +
       '<path d="M8 -8 l2 -5 l3 4 M14 -8 l2 -5 l2 5" fill="#f0a05a"/><path d="M10 -3 q1 1 2 0 M14 -3 q1 1 2 0" stroke="#5a3a20" fill="none"/><path d="M-14 2 q-8 2 -4 -6" stroke="#f0a05a" stroke-width="3" fill="none"/>' +
       '<text x="18" y="-12" font-size="7" fill="#fff" opacity=".7">z</text></g>');
-    // Riesenpokal
-    s += W('pokal', '<path d="M30 384 h28 v8 a14 14 0 0 1 -28 0z" fill="#ffcf3f"/><path d="M30 388 h-6 a5 5 0 0 0 6 8 M58 388 h6 a5 5 0 0 1 -6 8" stroke="#ffcf3f" stroke-width="2" fill="none"/>' +
-      '<rect x="40" y="404" width="8" height="6" fill="#ffcf3f"/><rect x="34" y="410" width="20" height="6" rx="1" fill="#b8902a"/><text x="44" y="397" text-anchor="middle" font-size="8" font-weight="900" fill="#b8902a">1</text>');
 
-    // Stuhl (vorne Mitte)
+    // Stuhl mit Avatar (links, damit der Tisch frei sichtbar ist)
+    const av = opt.avatar || DEFAULT_AVATAR;
+    let ch = '';
     if (has('stuhl') || has('goldstuhl')) {
       const gold = has('goldstuhl');
       const c1 = gold ? '#ffcf3f' : '#1b1b22', c2 = gold ? '#b8902a' : led;
@@ -393,26 +439,30 @@
         '<rect x="122" y="216" width="56" height="94" rx="16" fill="' + c1 + '"/><rect x="130" y="226" width="8" height="78" rx="4" fill="' + c2 + '"/><rect x="162" y="226" width="8" height="78" rx="4" fill="' + c2 + '"/>' +
         '<rect x="134" y="206" width="32" height="14" rx="6" fill="' + c1 + '"/>' +
         '<rect x="110" y="282" width="10" height="26" rx="3" fill="' + (gold ? '#b8902a' : '#2a2a33') + '"/><rect x="180" y="282" width="10" height="26" rx="3" fill="' + (gold ? '#b8902a' : '#2a2a33') + '"/>';
-      PARTS[gold ? 'goldstuhl' : 'stuhl'] = chairSvg;
-      s += '<g class="it' + (warn(gold ? 'goldstuhl' : 'stuhl') ? ' warn' : '') + '">' + chairSvg + '</g>';
-      if (opt.avatar) {
-        s += avatarSvg(opt.avatar, { headset: has('headset'), led });
-        // Beine und Sitzkissen vorne
-        s += '<rect x="124" y="300" width="24" height="20" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="300" width="24" height="20" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>' +
-          '<rect x="116" y="312" width="68" height="10" rx="5" fill="' + c1 + '"/>';
-      }
-      s += W('krone', opt.avatar
-        ? '<path d="M139 178 l3 -12 l5 7 l3 -10 l3 10 l5 -7 l3 12z" fill="#ffcf3f" stroke="#111" stroke-width="1.5"/><circle cx="150" cy="164" r="1.8" fill="#ff6cb5"/>'
-        : '<path d="M136 206 l4 -14 l7 8 l3 -12 l3 12 l7 -8 l4 14z" fill="#ffcf3f" stroke="#b8902a"/><circle cx="150" cy="190" r="2" fill="#ff6cb5"/>');
+      const cid = gold ? 'goldstuhl' : 'stuhl';
+      PARTS[cid] = chairSvg;
+      ch += '<g class="it' + (warn(cid) ? ' warn' : '') + '" data-id="' + cid + '">' + chairSvg + '</g>';
+      ch += avatarSvg(av, { headset: has('headset'), led });
+      ch += '<rect x="124" y="300" width="24" height="20" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="300" width="24" height="20" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>' +
+        '<rect x="116" y="312" width="68" height="10" rx="5" fill="' + c1 + '"/>';
+      ch += W('krone', '<path d="M139 178 l3 -12 l5 7 l3 -10 l3 10 l5 -7 l3 12z" fill="#ffcf3f" stroke="#111" stroke-width="1.5"/><circle cx="150" cy="164" r="1.8" fill="#ff6cb5"/>');
+    } else if (has('buerostuhl')) {
+      const bs = '<rect x="146" y="318" width="8" height="26" fill="#333"/><path d="M150 344 l-26 10 M150 344 l26 10 M150 344 l0 14" stroke="#333" stroke-width="4"/>' +
+        '<circle cx="124" cy="355" r="3.5" fill="#111"/><circle cx="176" cy="355" r="3.5" fill="#111"/><circle cx="150" cy="360" r="3.5" fill="#111"/>' +
+        '<rect x="126" y="226" width="48" height="72" rx="10" fill="#4a4f5c"/><rect x="132" y="232" width="36" height="60" rx="8" fill="#5b6170"/>' +
+        '<rect x="118" y="300" width="64" height="16" rx="7" fill="#4a4f5c"/>';
+      PARTS.buerostuhl = bs;
+      ch += '<g class="it' + (warn('buerostuhl') ? ' warn' : '') + '" data-id="buerostuhl">' + bs + '</g>';
+      ch += avatarSvg(av, { headset: has('headset'), led });
+      ch += '<rect x="124" y="300" width="24" height="20" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="300" width="24" height="20" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>' +
+        '<rect x="118" y="312" width="64" height="9" rx="4.5" fill="#4a4f5c"/>';
     } else {
       // einfacher Hocker
-      s += '<ellipse cx="150" cy="300" rx="26" ry="7" fill="#6b5442"/><rect x="128" y="300" width="4" height="40" fill="#4a3b30"/><rect x="168" y="300" width="4" height="40" fill="#4a3b30"/><rect x="148" y="304" width="4" height="34" fill="#4a3b30"/>';
-      if (opt.avatar) {
-        s += avatarSvg(opt.avatar, { headset: has('headset'), led, hocker: true });
-        s += '<rect x="124" y="312" width="24" height="18" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="312" width="24" height="18" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>';
-      }
-      s += W('krone', '<path d="M136 296 l4 -14 l7 8 l3 -12 l3 12 l7 -8 l4 14z" fill="#ffcf3f" stroke="#b8902a"/>');
+      ch += '<ellipse cx="150" cy="300" rx="26" ry="7" fill="#6b5442"/><rect x="128" y="300" width="4" height="40" fill="#4a3b30"/><rect x="168" y="300" width="4" height="40" fill="#4a3b30"/><rect x="148" y="304" width="4" height="34" fill="#4a3b30"/>';
+      ch += avatarSvg(av, { headset: has('headset'), led, hocker: true });
+      ch += '<rect x="124" y="312" width="24" height="18" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="312" width="24" height="18" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>';
     }
+    s += '<g transform="translate(-62 0)">' + ch + '</g>';
 
     // Konfetti
     s += W('konfetti', Array.from({ length: 40 }, (_, i) => {
@@ -424,7 +474,7 @@
     const defs = DEFS;
     // Raum um 110 nach unten schieben: oben Platz für Kopfzeile
     return '<svg class="kanal-scene" viewBox="0 0 300 617" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">' + defs +
-      '<g transform="translate(0 110)">' + s + '</g></svg>';
+      '<g transform="translate(0 78)">' + s + '</g></svg>';
   }
 
 
@@ -447,11 +497,57 @@
     return x;
   }
 
-  // kanal: { got: [ids], hidden: [ids], led }
-  function compute(settings, stats, sessions, kanal) {
-    settings = Facts.withDefaults(settings);
-    kanal = kanal || {};
-    // Punkte aus grünen Rechnungen
+  function wochenKey(d) {
+    const ws = wochenStart(d);
+    return ws.getFullYear() + '-' + (ws.getMonth() + 1) + '-' + ws.getDate();
+  }
+
+  // Kanal-Daten mit Standardwerten (alte Version wird übernommen: nur die LED-Farbe bleibt)
+  function normKanal(k) {
+    k = k || {};
+    if (k.v !== 2) k = { led: k.led };
+    return {
+      v: 2, led: k.led, verdient: k.verdient || 0, ausgegeben: k.ausgegeben || 0,
+      reihen: Object.assign({}, k.reihen || {}), kaeufe: (k.kaeufe || []).slice(),
+      auswahl: Object.assign({}, k.auswahl || {}), bonusWochen: (k.bonusWochen || []).slice(),
+      bonusTitel: (k.bonusTitel || []).slice()
+    };
+  }
+
+  function besitz(k, id) { return k.kaeufe.filter(x => x.u === id).length; }
+  function anzeige(k, id) {
+    const b = besitz(k, id);
+    const a = k.auswahl[id];
+    return a === undefined || a === null ? b : Math.max(0, Math.min(b, a));
+  }
+
+  // Szene-Teile aus den gewählten Upgrades
+  function sceneIds(k) {
+    const ids = new Set();
+    for (const u of UPGRADES) {
+      if (u.bereich !== 'setup') continue;
+      const lv = anzeige(k, u.id);
+      if (!lv) continue;
+      if (u.kumulativ) u.stufen.slice(0, lv).forEach(st => st.ids.forEach(x => ids.add(x)));
+      else u.stufen[lv - 1].ids.forEach(x => ids.add(x));
+    }
+    if (ids.has('loft')) ids.delete('fenster');
+    return ids;
+  }
+
+  // Layout-Einstellungen fürs Üben
+  function layout(k) {
+    const out = {};
+    for (const u of UPGRADES) {
+      if (u.bereich !== 'layout') continue;
+      const lv = anzeige(k, u.id);
+      out[u.id] = lv ? u.stufen[lv - 1].v : null;
+    }
+    return out;
+  }
+
+  // Follower aus grünen Rechnungen (logarithmisch, am Anfang jeder Stufe schnell)
+  function followerFor(settings, stats, sessions) {
     let score = 0, max = 0;
     for (const n of [1, 2, 3, 4]) {
       for (const k of Facts.stufeFacts(settings, n)) {
@@ -459,7 +555,6 @@
         if (Facts.status(stats[k], settings.ziel) === 'green') score += STUFEN_GEWICHT[n];
       }
     }
-    // Stützpunkte: Anteil der Punkte → log10(Follower)
     const tot = n => Facts.stufeFacts(settings, n).length * STUFEN_GEWICHT[n];
     const m1 = tot(1), m2 = m1 + tot(2), m3 = m2 + tot(3);
     const pts = [[0, 1.3], [m1 / (max || 1), 4], [m2 / (max || 1), 5], [m3 / (max || 1), 6], [1, 7]]
@@ -468,41 +563,119 @@
     let lg = pts[pts.length - 1][1];
     for (let i = 1; i < pts.length; i++) {
       if (p <= pts[i][0]) {
-        // Wurzel: am Anfang jeder Stufe wächst es schnell, das motiviert
         const t = Math.sqrt((p - pts[i - 1][0]) / ((pts[i][0] - pts[i - 1][0]) || 1));
         lg = pts[i - 1][1] + t * (pts[i][1] - pts[i - 1][1]);
         break;
       }
     }
-    // Treue-Bonus: +2 % pro Übungstag in den letzten 30 Tagen (max. +30 %)
     const tage30 = new Set((sessions || []).filter(x => Date.now() - new Date(x.started_at) < 30 * 864e5).map(x => tagKey(x.started_at)));
     const bonus = Math.min(0.3, tage30.size * 0.02);
-    const followers = Math.round(Math.pow(10, lg) * (1 + bonus));
+    return { followers: Math.round(Math.pow(10, lg) * (1 + bonus)), tage30: tage30.size };
+  }
+
+  // Hauptberechnung: Punkte, Bonus, Warnung, Verlust. Gibt den neuen Kanal-Stand und Ereignisse zurück.
+  function compute(settings, stats, sessions, kanalRaw) {
+    settings = Facts.withDefaults(settings);
+    const k = normKanal(kanalRaw);
+    const vorher = JSON.stringify(k);
+    const events = [];
+    const warnReihen = [];
+
+    // Reihen prüfen: Punkt verdienen, Warnung, Verlust
+    for (const n of [1, 2, 3, 4]) {
+      const proReihe = {};
+      for (const f of Facts.stufeFacts(settings, n)) (proReihe[Facts.parse(f).reihe] = proReihe[Facts.parse(f).reihe] || []).push(f);
+      for (const r of Object.keys(proReihe)) {
+        const key = n + '-' + r, facts = proReihe[r];
+        const komplett = facts.every(f => Facts.status(stats[f], settings.ziel) === 'green');
+        if (!k.reihen[key]) {
+          if (komplett) { k.reihen[key] = true; k.verdient++; events.push({ typ: 'punkt', stufe: n, reihe: +r }); }
+          continue;
+        }
+        const gelb = facts.filter(f => Facts.wackelt(stats[f], settings.ziel)).length;
+        const maxFalsch = Math.max(0, ...facts.map(f => (stats[f] && stats[f].falsch_seit_gruen) || 0));
+        if (gelb >= 2 || maxFalsch > 3) {
+          // Verlust: zuletzt gekauftes Upgrade eine Stufe zurück (oder ein noch nicht ausgegebener Punkt)
+          k.reihen[key] = false;
+          const last = k.kaeufe.pop();
+          if (last) {
+            const u = UPG[last.u], lv = besitz(k, last.u) + 1;
+            if (k.auswahl[last.u] !== undefined) k.auswahl[last.u] = Math.min(k.auswahl[last.u], lv - 1);
+            events.push({ typ: 'verlust', stufe: n, reihe: +r, upgrade: u ? u.stufen[lv - 1].name : '' });
+          } else if (k.verdient - k.ausgegeben > 0) {
+            k.ausgegeben++;
+            events.push({ typ: 'verlust', stufe: n, reihe: +r, punkt: true });
+          } else {
+            events.push({ typ: 'verlust', stufe: n, reihe: +r, nichts: true });
+          }
+        } else if (gelb >= 1 || maxFalsch >= 3) {
+          warnReihen.push({ stufe: n, reihe: +r });
+        }
+      }
+    }
+
+    // Follower und Bonus für neue Titel
+    const fl = followerFor(settings, stats, sessions);
+    const titel = ruhm(fl.followers).titel;
+    RUHM.filter(x => x.ab > 0 && fl.followers >= x.ab).forEach(x => {
+      if (!k.bonusTitel.includes(x.titel)) { k.bonusTitel.push(x.titel); k.verdient++; events.push({ typ: 'bonus', grund: 'Titel ' + x.titel }); }
+    });
+    // Bonus fürs Wochenziel (3 Übungstage in einer Woche)
+    const proWoche = {};
+    (sessions || []).forEach(x => { const w = wochenKey(x.started_at); (proWoche[w] = proWoche[w] || new Set()).add(tagKey(x.started_at)); });
+    Object.keys(proWoche).forEach(w => {
+      if (proWoche[w].size >= 3 && !k.bonusWochen.includes(w)) { k.bonusWochen.push(w); k.verdient++; events.push({ typ: 'bonus', grund: 'Wochenziel' }); }
+    });
+    if (k.bonusWochen.length > 30) k.bonusWochen = k.bonusWochen.slice(-30);
+
+    // Warnung: das zuletzt gekaufte Upgrade blinkt rot
+    const lastKauf = k.kaeufe[k.kaeufe.length - 1];
+    let warnUpgrade = null;
+    const warn = new Set();
+    if (warnReihen.length && lastKauf) {
+      const u = UPG[lastKauf.u], lv = besitz(k, lastKauf.u);
+      warnUpgrade = { id: u.id, name: u.stufen[lv - 1].name, bereich: u.bereich };
+      if (u.bereich === 'setup' && anzeige(k, u.id) === lv) neueIds(u, lv).forEach(x => warn.add(x));
+    }
 
     // Live-Tage diese Woche
     const ws = wochenStart(Date.now());
     const wocheTage = new Set((sessions || []).filter(x => new Date(x.started_at) >= ws).map(x => tagKey(x.started_at)));
     const heute = (sessions || []).some(x => tagKey(x.started_at) === tagKey(Date.now()));
     const letzte = (sessions || []).reduce((a, x) => Math.max(a, +new Date(x.started_at)), 0);
-
-    // Gegenstände
-    const got = new Set(kanal.got || []);
-    const hidden = new Set(kanal.hidden || []);
-    const status = {};   // id -> 'aktiv' | 'kaputt' | 'gesperrt'
-    const neu = [];
-    for (const it of ITEMS) {
-      const gruen = reiheGruen(settings, stats, it.stufe, it.reihe);
-      if (gruen && !got.has(it.id)) { got.add(it.id); neu.push(it.id); }
-      status[it.id] = gruen ? 'aktiv' : got.has(it.id) ? 'kaputt' : 'gesperrt';
-    }
-    const owned = new Set(ITEMS.filter(it => got.has(it.id) && !hidden.has(it.id)).map(it => it.id));
-    const warn = new Set(ITEMS.filter(it => status[it.id] === 'kaputt').map(it => it.id));
     const seed = Math.floor(Date.now() / 6e4);
+    const followers = fl.followers;
     const viewers = followers < 10 ? Math.max(1, Math.round(followers / 3)) : Math.round(followers * 0.006 + (seed % 7));
+
     return {
-      followers, viewers, titel: ruhm(followers).titel, owned, warn, status, neu, got: [...got],
-      live: heute, wocheTage: wocheTage.size, tage30: tage30.size, letzte, score, max
+      kanal: k, geaendert: JSON.stringify(k) !== vorher, events,
+      punkte: k.verdient - k.ausgegeben, verdient: k.verdient,
+      warnReihen, warnUpgrade, warn,
+      owned: sceneIds(k), layout: layout(k),
+      followers, viewers, titel, live: heute, wocheTage: wocheTage.size, tage30: fl.tage30, letzte
     };
+  }
+
+  // Upgrade kaufen (gibt neuen Kanal oder null zurück)
+  function kaufen(kanalRaw, id) {
+    const k = normKanal(kanalRaw);
+    const u = UPG[id];
+    if (!u) return null;
+    const lv = besitz(k, id) + 1;
+    if (lv > u.stufen.length) return null;
+    const preis = kosten(u, lv);
+    if (k.verdient - k.ausgegeben < preis) return null;
+    k.kaeufe.push({ u: id });
+    k.ausgegeben += preis;
+    k.auswahl[id] = lv;
+    return k;
+  }
+
+  // Eine bereits gekaufte Stufe anzeigen (0 = ausgeschaltet)
+  function waehlen(kanalRaw, id, lv) {
+    const k = normKanal(kanalRaw);
+    k.auswahl[id] = Math.max(0, Math.min(lv, besitz(k, id)));
+    return k;
   }
 
   // ---------------- Chat ----------------
@@ -534,7 +707,9 @@
     let i = Math.floor(Math.random() * 100);
     if (ev.neuGruen && ev.neuGruen.length) out.push(msg(ev.neuGruen[0] + ' sitzt jetzt?! 🔥', i++));
     if (ev.neuGruen && ev.neuGruen.length > 2) out.push(msg(ev.neuGruen.length + ' neue grüne Rechnungen, krass', i++));
-    if (ev.neueItems && ev.neueItems.length) out.push(msg('neues Setup-Teil: ' + ev.neueItems[0] + ' 😍', i++));
+    if (ev.punkte) out.push(msg(ev.punkte > 1 ? ev.punkte + ' neue Upgrade-Punkte?! ⭐⭐' : 'neuer Upgrade-Punkt ⭐ was holst du dir?', i++));
+    if (ev.verlust) out.push(msg('oh nein, das Upgrade 😢 aber du holst es dir zurück, ich glaub an dich 💜', i++));
+    else if (ev.warn) out.push(msg('da wackelt was ⚠️ du schaffst das, kurz üben 💪', i++));
     if (ev.neuerTitel) out.push(msg('omg du bist jetzt ' + ev.neuerTitel + '!! 🎉', i++));
     if (ev.verloren && ev.verloren > 0) {
       out.push(msg(pick(VERLUST, i), i++));
@@ -559,6 +734,18 @@
       out.push(msg(pick(POSITIV, i), i++), msg(pick(POSITIV, i + 5), i++));
     }
     if (c.warn && c.warn.size) out.push(msg('dein Setup braucht ein bisschen Liebe ⚠️ 💜', i++));
+    return out;
+  }
+
+  // Chat zu Ereignissen ausserhalb einer Runde (z. B. Wochenbonus)
+  function eventChat(events) {
+    const out = [];
+    let i = Math.floor(Math.random() * 100);
+    events.forEach(e => {
+      if (e.typ === 'bonus') out.push(msg(e.grund === 'Wochenziel' ? 'Wochenziel geschafft! +1 ⭐ 🔥' : e.grund + '! +1 ⭐ 🎉', i++));
+      if (e.typ === 'punkt') out.push(msg('die ' + e.reihe + 'er sitzen komplett! +1 ⭐', i++));
+      if (e.typ === 'verlust') out.push(msg('ich glaub an dich, komme später wieder 💜', i++));
+    });
     return out;
   }
 
@@ -612,7 +799,7 @@
   function phone(container, data) {
     const r = ruhm(data.followers || 0);
     const name = kanalName(data.nickname);
-    const chat = (data.chat || []).slice(-5);
+    const chat = (data.chat || []).slice(-3);
     container.innerHTML =
       '<div class="phone">' +
         '<div class="phone-screen">' +
@@ -625,6 +812,7 @@
             '<span class="ph-viewers">👁 ' + fmtFollower(data.viewers || 0) + '</span>' +
           '</div>' +
           '<div class="ph-title">' + esc(r.titel) + '</div>' +
+          (data.banner ? '<div class="ph-banner">' + esc(data.banner) + '</div>' : '') +
           '<div class="ph-hearts" aria-hidden="true">' + (data.live ? '<span>💜</span><span>❤️</span><span>🔥</span><span>💜</span>' : '') + '</div>' +
           '<div class="ph-chat">' + chat.map(m =>
             '<div class="ph-msg"><b style="color:' + (m.color || '#c9bcff') + '">' + esc(m.user) + '</b> ' + esc(m.text) + '</div>').join('') +
@@ -655,8 +843,8 @@
     d.className = 'ph-msg new';
     d.innerHTML = '<b style="color:' + (m.color || '#c9bcff') + '">' + esc(m.user) + '</b> ' + esc(m.text);
     chat.appendChild(d);
-    while (chat.children.length > 5) chat.removeChild(chat.firstChild);
+    while (chat.children.length > 3) chat.removeChild(chat.firstChild);
   }
 
-  window.Kanal = { avatarHead, itemIcon, compute, reiheGruen, recapChat, startChat, randomPositiv, pushChat, avatarPreview, tone, ITEMS, RUHM, AVATAR_OPTIONEN, AVATAR_NAMEN, DEFAULT_AVATAR, ruhm, fmtFollower, kanalName, avatarSvg, scene, phone };
+  window.Kanal = { eventChat, UPGRADES, UPG, kosten, neueIds, normKanal, besitz, anzeige, sceneIds, layout, kaufen, waehlen, avatarHead, itemIcon, compute, recapChat, startChat, randomPositiv, pushChat, avatarPreview, tone, RUHM, AVATAR_OPTIONEN, AVATAR_NAMEN, DEFAULT_AVATAR, ruhm, fmtFollower, kanalName, avatarSvg, scene, phone };
 })();

@@ -72,6 +72,18 @@ create table if not exists public.fact_stats (
   last_seen     timestamptz,
   primary key (student_id, fact)
 );
+-- Stabiles Grün: eine grüne Rechnung bleibt nach einem Fehler grün,
+-- erst 2 Fehler hintereinander machen sie gelb («wackelt»).
+alter table public.fact_stats add column if not exists gruen boolean not null default false;
+alter table public.fact_stats add column if not exists war_gruen boolean not null default false;
+alter table public.fact_stats add column if not exists miss_streak int not null default 0;        -- falsch oder zu langsam in Folge
+alter table public.fact_stats add column if not exists falsch_seit_gruen int not null default 0;  -- wirklich falsch, seit sie grün wurde
+-- bestehende Daten übernehmen: was bisher grün war, ist jetzt «stabil grün»
+update public.fact_stats f
+   set gruen = true, war_gruen = true
+  from public.students s join public.classes c on c.id = s.class_id
+ where s.id = f.student_id and not f.war_gruen
+   and f.streak >= coalesce((c.settings->>'ziel')::int, 3);
 
 create table if not exists public.sessions (
   id          bigserial primary key,
@@ -160,7 +172,8 @@ as $$
   select coalesce(json_agg(json_build_object(
            'fact', f.fact, 'attempts', f.attempts, 'correct', f.correct, 'fast', f.fast,
            'streak', f.streak, 'last_correct', f.last_correct, 'last_ms', f.last_ms,
-           'last_seen', f.last_seen)), '[]'::json)
+           'last_seen', f.last_seen, 'gruen', f.gruen, 'war_gruen', f.war_gruen,
+           'miss_streak', f.miss_streak, 'falsch_seit_gruen', f.falsch_seit_gruen)), '[]'::json)
     from fact_stats f
     join students s on s.id = f.student_id
    where s.code = upper(trim(p_code));
@@ -187,6 +200,13 @@ declare
   v_answer int;
   v_limit numeric;
   v_fast boolean;
+  r_f record;
+  v_ziel int;
+  n_streak int;
+  n_miss int;
+  n_gruen boolean;
+  n_war boolean;
+  n_falsch int;
   n_total int := 0;
   n_correct int := 0;
   n_fast int := 0;
@@ -197,6 +217,8 @@ begin
   if v_student is null then
     raise exception 'Unbekannter Code';
   end if;
+
+  v_ziel := greatest(coalesce((v_settings->>'ziel')::int, 3), 1);
 
   if jsonb_typeof(p_results) <> 'array' or jsonb_array_length(p_results) > 100 then
     raise exception 'Ungültige Daten';
@@ -235,16 +257,39 @@ begin
     v_limit := round(v_limit, 1);
     v_fast := v_correct and v_ms <= v_limit * 1000;
 
-    insert into fact_stats as f (student_id, fact, attempts, correct, fast, streak, last_correct, last_ms, last_seen)
-    values (v_student, v_fact, 1, v_correct::int, v_fast::int, v_fast::int, v_correct, v_ms, now())
+    -- bisherigen Stand holen und neuen Stand berechnen
+    select * into r_f from fact_stats where student_id = v_student and fact = v_fact for update;
+    n_streak := case when v_fast then coalesce(r_f.streak, 0) + 1 else 0 end;
+    n_miss   := case when v_fast then 0 else coalesce(r_f.miss_streak, 0) + 1 end;
+    n_gruen  := coalesce(r_f.gruen, false);
+    n_war    := coalesce(r_f.war_gruen, false);
+    n_falsch := coalesce(r_f.falsch_seit_gruen, 0);
+    if v_fast and n_streak >= v_ziel then
+      n_gruen := true; n_war := true; n_falsch := 0;    -- grün (bzw. erneut bestätigt)
+    end if;
+    if not v_correct and n_war then
+      n_falsch := n_falsch + 1;                         -- Fehler seit grün
+    end if;
+    if not v_fast and n_gruen and n_miss >= 2 then
+      n_gruen := false;                                 -- 2x hintereinander daneben: wackelt (gelb)
+    end if;
+
+    insert into fact_stats as f (student_id, fact, attempts, correct, fast, streak, last_correct, last_ms, last_seen,
+                                 gruen, war_gruen, miss_streak, falsch_seit_gruen)
+    values (v_student, v_fact, 1, v_correct::int, v_fast::int, n_streak, v_correct, v_ms, now(),
+            n_gruen, n_war, n_miss, n_falsch)
     on conflict (student_id, fact) do update set
-      attempts     = f.attempts + 1,
-      correct      = f.correct + v_correct::int,
-      fast         = f.fast + v_fast::int,
-      streak       = case when v_fast then f.streak + 1 else 0 end,
-      last_correct = v_correct,
-      last_ms      = v_ms,
-      last_seen    = now();
+      attempts          = f.attempts + 1,
+      correct           = f.correct + v_correct::int,
+      fast              = f.fast + v_fast::int,
+      streak            = excluded.streak,
+      last_correct      = excluded.last_correct,
+      last_ms           = excluded.last_ms,
+      last_seen         = excluded.last_seen,
+      gruen             = excluded.gruen,
+      war_gruen         = excluded.war_gruen,
+      miss_streak       = excluded.miss_streak,
+      falsch_seit_gruen = excluded.falsch_seit_gruen;
 
     n_total := n_total + 1;
     n_correct := n_correct + v_correct::int;

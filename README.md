@@ -24,24 +24,29 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 
 ## Dein Kanal (Gamification)
 
-- Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem eigenen Livestream-Kanal **@Math + Vorname** (z. B. @MathLisa).
-- Beim ersten Anmelden gestalten sie ihren **Avatar** (Hautfarbe, Frisur, Haarfarbe, Hoodie, Brille). Später über den Knopf «Avatar».
-- **Follower** wachsen mit den grünen Rechnungen: Stufe 1 fertig ≈ 10K, Stufe 1 und 2 ≈ 100K, dazu Stufe 3 ≈ 1 Mio., alles grün = 10 Mio. Treue-Bonus für Übungstage in den letzten 30 Tagen.
-- **Ruhm-Titel:** Newcomer, Aufsteiger:in, Creator, Partner, Star, Legende (mit Plaketten an der Wand).
-- **40 Gegenstände** fürs Setup: jede komplett grüne Reihe einer Stufe schaltet einen frei. Unter «Mein Setup» kann man sie ein- und ausschalten und die LED-Farbe wählen. Gesperrte sind grau mit Hinweis, wie man sie bekommt.
-- Wird eine Reihe wieder rot, **flackert** der Gegenstand (⚠️) und ein paar Follower machen Pause, bis die Reihe wieder grün ist.
-- Der **Chat** ist komplett automatisch und nur positiv (keine echten Nachrichten zwischen Schüler:innen). Er reagiert auf neue grüne Rechnungen, neue Gegenstände, Verluste («ich glaub an dich, komme später wieder») und Übungstage.
-- **Live-Tage:** Wochenziel 3 Übungstage. LIVE leuchtet, wenn heute geübt wurde.
-- Es gibt **keinen Vergleich** zwischen Schüler:innen. Die Lehrperson sieht Follower, Titel und das Handy jeder Person auf ihrer Seite.
+- Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem Livestream-Kanal **@Math + Vorname**, mit Avatar, Followern, Ruhm-Titel (Newcomer bis Legende) und einem automatischen, nur positiven Chat (keine echten Nachrichten).
+- **Follower** wachsen mit jeder grünen Rechnung (Stufe 1 fertig ≈ 10K, alles grün = 10 Mio.).
+
+### Upgrade-Punkte ⭐ und Shop
+- **1 ⭐ pro komplett grüne Reihe** (in jeder Stufe), **+1 ⭐** fürs Wochenziel (3 Live-Tage in einer Woche) und **+1 ⭐** für jeden neuen Ruhm-Titel.
+- Im **🛒 Upgrade-Shop** wählen die Schüler:innen selbst, was sie ausbauen. Jede Kategorie hat Stufen (Kosten 1, 1, 2, 2, 3 ⭐). Gekaufte Stufen kann man jederzeit wieder wählen oder ausschalten. Gesperrte Stufen sind grau sichtbar.
+- **🎙️ Streaming-Setup** (im Zimmer sichtbar): Mikrofon und Audio, Bildschirme, Beleuchtung, Tisch und Stuhl, Tastatur und Maus, Wanddeko, Gemütlich, Raum. Die LED-Farbe ist gratis.
+- **🎨 Mein Layout** (beim Online-Üben): Tasten (farbig, Neon, Glas), Hintergrund (Farbverlauf, Nachthimmel, Synthwave), Zeitbalken (Regenbogen, Feuer, Laser), Treffer-Effekt (Aufleuchten, Funken, Konfetti), Facecam mit Avatar, Live-Chat mit Follower-Zähler.
+
+### Grün halten: stabil, wackeln, verlieren
+- Eine grüne Rechnung bleibt nach **einem** Fehler grün. Erst **2-mal hintereinander falsch oder zu langsam** macht sie **gelb** («wackelt»).
+- **Warnung:** Wackelt in einer Reihe, die einen Punkt gebracht hat, eine Rechnung, **blinkt das zuletzt gekaufte Upgrade rot**.
+- **Verlust:** Wird in derselben Reihe eine **zweite** Rechnung gelb, oder wurde eine Rechnung **mehr als 3-mal falsch** gelöst, seit sie grün ist, geht das **zuletzt gekaufte Upgrade eine Stufe zurück**. Ist die Reihe wieder komplett grün, gibt es wieder 1 ⭐.
+- Offline-Üben zählt für nichts davon (keine Punkte, keine Verluste).
+- Die Lehrperson sieht pro Person Follower, Titel, Punkte und welche Reihen wackeln.
 
 ## So funktioniert das Automatisieren
 
 - Jede Rechnung hat pro Person einen Status:
-  - **grün = sitzt**: so oft hintereinander richtig *und* innerhalb des Zeitlimits gelöst, wie eingestellt (Standard: 3-mal)
+  - **grün = sitzt**: so oft hintereinander richtig *und* innerhalb des Zeitlimits gelöst, wie eingestellt (Standard: 3-mal). Danach ist grün «stabil» (siehe oben).
   - **orange**: richtig, aber zu langsam oder noch nicht oft genug
   - **rot**: zuletzt falsch
   - **grau**: noch nicht geübt
-- Eine einzige langsame oder falsche Antwort setzt die Serie wieder auf 0.
 - **Zeitlimit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit**, dazu ein Zuschlag beim grossen 1⋅1 (Standard 2 Sek.) und optional bei Divisionen (Standard 0 Sek.). Beispiele mit den Standardwerten: 3 ⋅ 2 = 6 in 2 Sek., 7 ⋅ 8 = 56 in 3 Sek., 12 ⋅ 4 = 48 in 5 Sek.
 - **1er-Reihe**: Ist ein Faktor 1 (1 ⋅ 7, 7 : 1, 7 : 7), gibt es keine Zuschläge und 1 Sek. Abzug (einstellbar). Also 1 ⋅ 7 = 7 in 1 Sek., 1 ⋅ 10 = 10 in 2 Sek., 17 ⋅ 1 = 17 in 2 Sek.
 - **Leichte Reihen** (Standard 2er, 5er) gehen im kleinen 1⋅1 schneller: Abzug Standard 0,5 Sek., z. B. 2 ⋅ 4 = 8 in 1,5 Sek. und 5 ⋅ 3 = 15 in 2,5 Sek. Der Abzug gilt, wenn einer der beiden Faktoren leicht ist. Mindestens 1 Sek. bleibt immer.
