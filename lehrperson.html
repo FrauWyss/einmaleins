@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1⋅1-Trainer: Lehrperson</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">1⋅1</span> <span id="app-name">1⋅1-Trainer</span> <span class="muted" style="font-weight:500">Lehrperson</span> <span id="demo-badge" class="demo-badge hidden">Demo</span></div>
+    <div class="row">
+      <span id="user-mail" class="muted small hide-sm"></span>
+      <button id="btn-logout" class="ghost hidden">Abmelden</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Login -->
+    <section id="view-login" class="narrow" style="margin:2rem auto">
+      <div class="card">
+        <h1 id="auth-title">Anmelden</h1>
+        <p class="muted" id="demo-login-hint">Melde dich mit deinem Lehrpersonen-Konto an.</p>
+        <form id="form-auth">
+          <label for="inp-mail">E-Mail</label>
+          <input id="inp-mail" type="email" autocomplete="username" required>
+          <label for="inp-pw">Passwort</label>
+          <input id="inp-pw" type="password" autocomplete="current-password" minlength="6" required>
+          <p id="auth-error" class="error"></p>
+          <button id="btn-auth" style="width:100%">Anmelden</button>
+        </form>
+        <p class="small" style="margin-top:1rem"><a href="#" id="toggle-auth">Noch kein Konto? Konto erstellen</a></p>
+      </div>
+    </section>
+
+    <!-- App -->
+    <section id="view-app" class="hidden">
+      <div class="card">
+        <div class="row">
+          <label for="sel-class" style="margin:0">Klasse</label>
+          <select id="sel-class" style="width:auto;min-width:180px"></select>
+          <button id="btn-new-class" class="secondary">+ Neue Klasse</button>
+          <span class="grow"></span>
+          <a id="student-link" class="small" target="_blank" rel="noopener">Seite für Schüler:innen öffnen ↗</a>
+        </div>
+      </div>
+
+      <div id="no-class" class="card hidden">
+        <h2>Noch keine Klasse</h2>
+        <p class="muted">Erstelle zuerst eine Klasse. Danach kannst du Schüler:innen erfassen und ihre Codes ausdrucken.</p>
+      </div>
+
+      <div id="class-area" class="hidden">
+        <div class="tabs" id="tabs">
+          <button data-tab="overview" class="active">Übersicht</button>
+          <button data-tab="students">Schüler:innen</button>
+          <button data-tab="settings">Einstellungen</button>
+        </div>
+
+        <!-- Übersicht -->
+        <div id="tab-overview">
+          <div class="kpis" id="kpis"></div>
+          <div class="card">
+            <div class="row" style="margin-bottom:.75rem">
+              <div class="grow">
+                <h2 style="margin:0">Klassen-Heatmap</h2>
+                <p class="muted small" style="margin:0" id="heat-sub">Farbe = Anteil der Klasse, bei dem die Rechnung automatisiert ist. Fahre über ein Feld für Details.</p>
+              </div>
+              <div class="seg" id="seg-stufe"></div>
+            </div>
+            <div id="class-heatmap"></div>
+            <div class="legend">
+              <span>niemand <span class="gradient-legend"></span> alle</span>
+              <span><i style="background:var(--none)"></i>noch nicht geübt</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Hier hapert es am meisten</h2>
+            <div id="hardest"></div>
+          </div>
+
+          <div class="card">
+            <h2>Schüler:innen</h2>
+            <p class="muted small">Klick auf eine Zeile zeigt die persönliche Heatmap.</p>
+            <div style="overflow-x:auto"><table class="list" id="tbl-overview"></table></div>
+          </div>
+        </div>
+
+        <!-- Schüler:innen -->
+        <div id="tab-students" class="hidden">
+          <div class="card">
+            <h2>Schüler:innen erfassen</h2>
+            <p class="muted small">Ein Name pro Zeile. Verwende am besten nur Vornamen oder Kürzel, so speicherst du möglichst wenige Personendaten. Jede Person bekommt automatisch einen Code.</p>
+            <textarea id="inp-names" placeholder="Alina&#10;Ben&#10;Chiara"></textarea>
+            <div class="row end" style="margin-top:.75rem"><button id="btn-add-students">Hinzufügen</button></div>
+          </div>
+          <div class="card">
+            <div class="row" style="margin-bottom:.5rem">
+              <h2 class="grow" style="margin:0">Codes</h2>
+              <button id="btn-print" class="secondary">Code-Karten drucken</button>
+            </div>
+            <div style="overflow-x:auto"><table class="list" id="tbl-students"></table></div>
+          </div>
+        </div>
+
+        <!-- Einstellungen -->
+        <div id="tab-settings" class="hidden">
+          <div class="card">
+            <h2>Einstellungen der Klasse</h2>
+            <label for="set-name">Name der Klasse</label>
+            <input id="set-name" type="text" maxlength="60">
+
+            <label>Stufen</label>
+            <div class="stufen-set" id="stufen-set"></div>
+            <div class="row" style="align-items:flex-end;margin-top:.25rem">
+              <div style="max-width:320px">
+                <label for="set-frei">Nächste Stufe öffnet sich ab … % automatisiert</label>
+                <input id="set-frei" type="number" min="0" max="100" step="5">
+              </div>
+              <p class="muted small" style="margin:0 0 .6rem">0 = alle Stufen sind sofort offen.</p>
+            </div>
+
+            <label>Freigeschaltete Reihen</label>
+            <div class="row small" style="margin-bottom:.5rem">
+              <button type="button" class="secondary" data-preset="klein">Kleines 1⋅1 (1–10)</button>
+              <button type="button" class="secondary" data-preset="gross">Grosses 1⋅1 (11–20)</button>
+              <button type="button" class="secondary" data-preset="alle">Alle</button>
+              <button type="button" class="ghost" data-preset="keine">Keine</button>
+            </div>
+            <div class="reihen-grid" id="reihen-grid"></div>
+            <p class="muted small" style="margin-top:.4rem">Die Reihen 1 bis 10 gelten für die Stufen 1 und 2, die Reihen 11 bis 20 für die Stufen 3 und 4. Jede Reihe wird mit den Faktoren 1 bis 10 geübt.</p>
+
+            <h3 style="margin-top:1.25rem">Zeitlimit</h3>
+            <p class="muted small" style="margin:0">Zeit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit, dazu die Zuschläge beim grossen 1⋅1 und bei Divisionen.</p>
+            <div class="row" style="align-items:flex-start">
+              <div class="grow">
+                <label for="set-lese">Lesezeit (Sek.)</label>
+                <input id="set-lese" type="number" min="0" max="20" step="0.5">
+              </div>
+              <div class="grow">
+                <label for="set-tipp">Tippzeit pro Ziffer (Sek.)</label>
+                <input id="set-tipp" type="number" min="0.5" max="10" step="0.5">
+              </div>
+              <div class="grow">
+                <label for="set-zuschlag">Zuschlag grosses 1⋅1 (Sek.)</label>
+                <input id="set-zuschlag" type="number" min="0" max="30" step="0.5">
+              </div>
+              <div class="grow">
+                <label for="set-zdiv">Zuschlag Division (Sek.)</label>
+                <input id="set-zdiv" type="number" min="0" max="30" step="0.5">
+              </div>
+            </div>
+            <label>Leichte Reihen (gehen schneller, nur kleines 1⋅1; die 1er-Reihe hat eine eigene Regel)</label>
+            <div class="reihen-grid" id="leicht-grid"></div>
+            <div class="row" style="align-items:flex-end">
+              <div style="max-width:220px">
+                <label for="set-abzug">Abzug leichte Reihen (Sek.)</label>
+                <input id="set-abzug" type="number" min="0" max="10" step="0.5">
+              </div>
+              <div style="max-width:220px">
+                <label for="set-einer">Abzug 1er-Reihe (Sek.)</label>
+                <input id="set-einer" type="number" min="0" max="10" step="0.5">
+              </div>
+              <p class="muted small grow" style="margin:0 0 .6rem">Leichte Reihen: gilt, wenn einer der beiden Faktoren leicht ist (7 ⋅ 2 wie 2 ⋅ 7). 1er-Reihe: gilt immer, wenn ein Faktor 1 ist (1 ⋅ 7, 7 : 1, 7 : 7), auch im grossen 1⋅1, und ohne Zuschläge. Mindestens 1 Sek. bleibt immer.</p>
+            </div>
+            <p class="small" id="zeit-preview" style="margin-top:.75rem"></p>
+            <div class="row" style="align-items:flex-start">
+              <div class="grow">
+                <label for="set-ziel">«Sitzt», wenn so oft hintereinander richtig und schnell</label>
+                <input id="set-ziel" type="number" min="1" max="10">
+              </div>
+              <div class="grow">
+                <label for="set-n">Aufgaben pro Runde</label>
+                <input id="set-n" type="number" min="5" max="60">
+              </div>
+            </div>
+            <p class="muted small">Die Antwort wird automatisch abgeschickt, sobald genug Ziffern getippt sind. Gemessen wird also nur Lesen und Tippen. Tipp: Zu Beginn etwas grosszügiger starten und später strenger werden.</p>
+            <p id="set-msg" class="small"></p>
+            <div class="row end"><button id="btn-save-settings">Speichern</button></div>
+          </div>
+          <div class="card">
+            <h3>Klasse löschen</h3>
+            <p class="muted small">Löscht die Klasse mit allen Schüler:innen und Ergebnissen endgültig.</p>
+            <button id="btn-delete-class" class="danger">Klasse löschen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="print-area"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/facts.js"></script>
+  <script src="js/heatmap.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/lehrperson.js"></script>
+</body>
+</html>

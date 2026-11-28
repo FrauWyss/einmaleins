@@ -1,0 +1,97 @@
+# 1⋅1-Trainer
+
+Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler:innen üben mit einem knappen Zeitlimit, damit Zählen nicht mehr reicht. Die Lehrperson sieht in einer Klassen-Heatmap, welche Rechnungen bei wem sitzen.
+
+- **Schüler:innen** (`index.html`): Anmeldung mit persönlichem 6-stelligem Code, ohne E-Mail. Runden mit Zeitbalken, Zahlentastatur fürs iPad, eigene Heatmap.
+- **Lehrperson** (`lehrperson.html`): Klassen anlegen, Schüler:innen erfassen, Code-Karten drucken, Reihen freischalten, Zeitlimit festlegen, Klassen-Heatmap und Einzelansicht.
+
+## Stufen
+
+| Stufe | Inhalt | Beispiel |
+|---|---|---|
+| 1 | Kleines 1⋅1 | 7 ⋅ 3 = ? |
+| 2 | Kleines 1⋅1 erkennen (Division) | 21 : 7 = ? und 21 : 3 = ? |
+| 3 | Grosses 1⋅1 | 17 ⋅ 8 = ? |
+| 4 | Grosses 1⋅1 erkennen (Division) | 136 : 17 = ? und 136 : 8 = ? |
+
+- Die nächste Stufe öffnet sich, sobald ein bestimmter Anteil der vorherigen Stufe automatisiert ist (Standard 80 %, einstellbar, 0 = alle sofort offen).
+- Welche Stufen und welche Reihen es gibt, legst du pro Klasse fest. Reihen 1 bis 10 gelten für die Stufen 1 und 2, Reihen 11 bis 20 für die Stufen 3 und 4.
+
+## So funktioniert das Automatisieren
+
+- Jede Rechnung hat pro Person einen Status:
+  - **grün = sitzt**: so oft hintereinander richtig *und* innerhalb des Zeitlimits gelöst, wie eingestellt (Standard: 3-mal)
+  - **orange**: richtig, aber zu langsam oder noch nicht oft genug
+  - **rot**: zuletzt falsch
+  - **grau**: noch nicht geübt
+- Eine einzige langsame oder falsche Antwort setzt die Serie wieder auf 0.
+- **Zeitlimit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit**, dazu ein Zuschlag beim grossen 1⋅1 (Standard 2 Sek.) und optional bei Divisionen (Standard 0 Sek.). Beispiele mit den Standardwerten: 3 ⋅ 2 = 6 in 2 Sek., 7 ⋅ 8 = 56 in 3 Sek., 12 ⋅ 4 = 48 in 5 Sek.
+- **1er-Reihe**: Ist ein Faktor 1 (1 ⋅ 7, 7 : 1, 7 : 7), gibt es keine Zuschläge und 1 Sek. Abzug (einstellbar). Also 1 ⋅ 7 = 7 in 1 Sek., 1 ⋅ 10 = 10 in 2 Sek., 17 ⋅ 1 = 17 in 2 Sek.
+- **Leichte Reihen** (Standard 2er, 5er) gehen im kleinen 1⋅1 schneller: Abzug Standard 0,5 Sek., z. B. 2 ⋅ 4 = 8 in 1,5 Sek. und 5 ⋅ 3 = 15 in 2,5 Sek. Der Abzug gilt, wenn einer der beiden Faktoren leicht ist. Mindestens 1 Sek. bleibt immer.
+- Die Antwort wird automatisch abgeschickt, sobald so viele Ziffern getippt sind, wie das Resultat hat.
+- Ist die Antwort falsch, wird das Feld sofort geleert, die Lösung angezeigt, und die richtige Lösung muss selbst eingetippt werden. Die Rechnung kommt einige Aufgaben später nochmals.
+- Rote und neue Rechnungen kommen oft, grüne nur noch selten zur Kontrolle.
+
+## Ausprobieren (Demo-Modus)
+
+Solange in `js/config.js` nichts eingetragen ist, läuft alles im **Demo-Modus**. Die Daten werden dann nur im Browser gespeichert, und es gibt eine Demo-Klasse mit Beispieldaten.
+
+- Schüler:innen-Seite: Code `DEMO01`
+- Lehrpersonen-Seite: beliebige E-Mail und ein Passwort mit mindestens 6 Zeichen
+
+## Einrichten (ca. 15 Minuten)
+
+### 1. Supabase-Projekt
+
+1. Auf [supabase.com](https://supabase.com) ein neues Projekt erstellen (oder ein bestehendes verwenden). Als Region am besten **Central EU (Frankfurt)** oder **Zurich**, falls verfügbar.
+2. Links **SQL Editor** öffnen, den ganzen Inhalt von `supabase/schema.sql` einfügen und **Run** klicken.
+3. **Project Settings > API** öffnen und zwei Werte kopieren:
+   - *Project URL*
+   - *anon public* Key
+4. **Authentication > URL Configuration**: Bei *Site URL* die Adresse deiner GitHub-Pages-Seite eintragen (siehe Schritt 2), z. B. `https://frauwyss.github.io/einmaleins/lehrperson.html`.
+
+### 2. GitHub
+
+1. Neues Repository erstellen, z. B. `einmaleins`.
+2. Alle Dateien aus diesem Ordner hochladen (**Add file > Upload files**). Die Ordnerstruktur muss erhalten bleiben (`css/`, `js/`, `supabase/`).
+3. In `js/config.js` die beiden Werte aus Supabase eintragen und speichern:
+   ```js
+   SUPABASE_URL: 'https://xxxx.supabase.co',
+   SUPABASE_ANON_KEY: 'eyJ...',
+   ```
+4. **Settings > Pages**: Source «Deploy from a branch», Branch `main`, Ordner `/ (root)`, speichern.
+5. Nach 1 bis 2 Minuten ist die Seite online:
+   - Schüler:innen: `https://<dein-konto>.github.io/einmaleins/`
+   - Lehrperson: `https://<dein-konto>.github.io/einmaleins/lehrperson.html`
+
+### 3. Loslegen
+
+1. Auf der Lehrpersonen-Seite **Konto erstellen** (E-Mail bestätigen, dann anmelden).
+2. **+ Neue Klasse**, im Tab **Schüler:innen** die Namen erfassen (einer pro Zeile).
+3. **Code-Karten drucken**, ausschneiden und verteilen.
+4. Unter **Einstellungen** die Reihen und das Zeitlimit festlegen (unten siehst du Beispiele, wie viel Zeit es gibt).
+
+Tipp: Wenn nur du (und ausgewählte Kolleg:innen) Konten erstellen sollen, kannst du nach dem Erstellen der Konten in Supabase unter **Authentication > Sign In / Providers** die Option *Allow new users to sign up* ausschalten.
+
+## Datenschutz
+
+- Gespeichert werden nur: der Name, den du erfasst (am besten Vorname oder Kürzel), der Code und die Übungsresultate pro Rechnung. Keine E-Mail-Adressen von Schüler:innen.
+- Schüler:innen haben keinen direkten Zugriff auf die Datenbank. Sie können nur über ihren Code die eigenen Resultate lesen und speichern. Ob eine Antwort schnell genug war, berechnet der Server.
+- Lehrpersonen sehen nur ihre eigenen Klassen (Row Level Security).
+- Der *anon public* Key darf in `config.js` öffentlich stehen. Das ist bei Supabase so vorgesehen. Den *service_role* Key **nie** eintragen.
+- Kläre vor dem Einsatz mit Schüler:innen-Daten ab, ob deine Schule Vorgaben zu Cloud-Diensten hat.
+
+## Dateien
+
+```
+index.html            Seite für Schüler:innen
+lehrperson.html       Seite für Lehrpersonen
+css/style.css         Gestaltung
+js/config.js          Supabase-Zugangsdaten (hier eintragen)
+js/facts.js           Rechnungen, Status, Farben
+js/heatmap.js         Heatmap-Darstellung
+js/api.js             Datenzugriff (Supabase oder Demo)
+js/schueler.js        Trainer
+js/lehrperson.js      Lehrpersonen-Ansicht
+supabase/schema.sql   Datenbank (einmal im SQL Editor ausführen)
+```

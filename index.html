@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>1⋅1-Trainer</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">1⋅1</span> <span id="app-name">1⋅1-Trainer</span> <span id="demo-badge" class="demo-badge hidden">Demo</span></div>
+    <button id="btn-logout" class="ghost hidden">Abmelden</button>
+  </header>
+
+  <main>
+    <!-- Anmelden -->
+    <section id="view-login" class="narrow" style="margin:2rem auto">
+      <div class="card">
+        <h1>Willkommen!</h1>
+        <p class="muted">Gib deinen persönlichen Code ein. Du bekommst ihn von deiner Lehrperson.</p>
+        <form id="form-login">
+          <input id="inp-code" class="code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">
+          <p id="login-error" class="error"></p>
+          <button class="big" style="width:100%">Los geht's</button>
+        </form>
+        <p id="demo-hint" class="muted small hidden" style="margin-top:1rem">Demo-Modus: Probiere den Code <b class="code">DEMO01</b>.</p>
+      </div>
+    </section>
+
+    <!-- Startseite -->
+    <section id="view-home" class="hidden">
+      <div class="card">
+        <h1 id="hello">Hallo!</h1>
+        <p class="muted" id="class-name"></p>
+        <div class="stufen" id="stufen"></div>
+        <div class="row" style="margin-top:1rem">
+          <label for="sel-reihe" style="margin:0">Was willst du üben?</label>
+          <select id="sel-reihe" style="width:auto"></select>
+        </div>
+        <div class="row" style="margin-top:1rem">
+          <button id="btn-start" class="big grow">Runde starten</button>
+        </div>
+        <p class="muted small" style="margin-top:.75rem" id="rule-text"></p>
+      </div>
+
+      <div class="card">
+        <div class="row" style="margin-bottom:.75rem">
+          <h2 class="grow" style="margin:0">Deine Übersicht</h2>
+          <div class="seg" id="seg-stufe"></div>
+        </div>
+        <div id="home-heatmap"></div>
+        <div class="legend">
+          <span><i style="background:var(--green)"></i>sitzt</span>
+          <span><i style="background:var(--orange)"></i>richtig, aber noch nicht automatisch</span>
+          <span><i style="background:var(--red)"></i>zuletzt falsch</span>
+          <span><i style="background:var(--none)"></i>noch nicht geübt</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Training -->
+    <section id="view-play" class="hidden narrow" style="margin:0 auto">
+      <div class="card play">
+        <div class="play-top">
+          <span id="play-count">1 / 20</span>
+          <button id="btn-abort" class="ghost">Beenden</button>
+        </div>
+        <div class="timer" id="timer"><div id="timer-bar"></div></div>
+        <div class="question" id="question">7 ⋅ 8</div>
+        <div class="answer-box" id="answer-box"></div>
+        <div class="feedback" id="feedback"></div>
+        <div class="keypad" id="keypad">
+          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+          <button data-k="del" aria-label="Löschen">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">OK</button>
+        </div>
+        <div class="dots" id="dots"></div>
+      </div>
+    </section>
+
+    <!-- Auswertung -->
+    <section id="view-result" class="hidden narrow" style="margin:0 auto">
+      <div class="card">
+        <h1 id="res-title">Geschafft!</h1>
+        <div class="stats-row">
+          <div class="stat"><b id="res-fast">0</b><span>richtig und schnell</span></div>
+          <div class="stat"><b id="res-slow">0</b><span>richtig, aber langsam</span></div>
+          <div class="stat"><b id="res-wrong">0</b><span>falsch</span></div>
+        </div>
+        <p id="res-new"></p>
+        <div id="res-practice"></div>
+        <p id="res-error" class="error"></p>
+        <div class="row" style="margin-top:1rem">
+          <button id="btn-again" class="big grow">Noch eine Runde</button>
+          <button id="btn-home" class="secondary big">Übersicht</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/config.js"></script>
+  <script src="js/facts.js"></script>
+  <script src="js/heatmap.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/schueler.js"></script>
+</body>
+</html>
