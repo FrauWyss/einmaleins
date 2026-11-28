@@ -79,6 +79,34 @@
 
   function shortText(k) { return question(k).text; }
 
+  // Rechentipp für den Offline-Modus: zeigt einen Weg zum Resultat
+  function tipp(k, flip) {
+    const { op, reihe, faktor } = parse(k);
+    const p = reihe * faktor;
+    if (op === 'd') {
+      const div = flip ? faktor : reihe, erg = flip ? reihe : faktor;
+      return 'Welche Zahl mal ' + div + ' gibt ' + p + '? ' + tipp('m-' + div + '-' + erg, false).replace(/^Tipp: /, '') ;
+    }
+    // so wie die Aufgabe angezeigt wurde: a ⋅ b
+    const a = flip ? faktor : reihe, b = flip ? reihe : faktor;
+    const M = (x, y) => x + ' ⋅ ' + y;
+    // grosses 1⋅1: die Zahl über 10 zerlegen
+    if (a > 10 || b > 10) {
+      const g = a > 10 ? a : b, k2 = a > 10 ? b : a, e = g - 10;
+      if (k2 === 1) return M(a, b) + ' = ' + p;
+      return M(a, b) + ' = ' + M(10, k2) + ' + ' + M(e, k2) + ' = ' + (10 * k2) + ' + ' + (e * k2) + ' = ' + p;
+    }
+    if (a === 1 || b === 1) return 'Mal 1 bleibt die Zahl gleich: ' + M(a, b) + ' = ' + p;
+    if (b === 10 || a === 10) return 'Mal 10: einfach eine 0 anhängen. ' + M(a, b) + ' = ' + p;
+    if (b === 2 || a === 2) return 'Mal 2 heisst verdoppeln: ' + (b === 2 ? a : b) + ' + ' + (b === 2 ? a : b) + ' = ' + p;
+    if (b === 5 || a === 5) { const x = b === 5 ? a : b; return 'Mal 5 ist die Hälfte von mal 10: ' + M(x, 10) + ' = ' + (x * 10) + ', die Hälfte ist ' + p; }
+    if (b === 9) return M(a, 9) + ' = ' + M(a, 10) + ' − ' + a + ' = ' + (a * 10) + ' − ' + a + ' = ' + p;
+    if (b >= 6) return M(a, b) + ' = ' + M(a, 5) + ' + ' + M(a, b - 5) + ' = ' + (a * 5) + ' + ' + (a * (b - 5)) + ' = ' + p;
+    if (b === 4) return 'Mal 4 heisst zweimal verdoppeln: ' + a + ' → ' + (a * 2) + ' → ' + p;
+    if (b === 3) return M(a, 3) + ' = ' + M(a, 2) + ' + ' + a + ' = ' + (a * 2) + ' + ' + a + ' = ' + p;
+    return M(a, b) + ' = ' + p;
+  }
+
   // Status einer Rechnung für eine Person
   // none = noch nie, red = zuletzt falsch, orange = richtig, aber noch nicht automatisiert, green = sitzt
   function status(stat, ziel) {
@@ -143,6 +171,6 @@
 
   window.Facts = {
     DEFAULT_SETTINGS, STUFEN, withDefaults, key, parse, stufeOf, stufeFacts, allFacts, activeStufen,
-    question, label, shortText, istLeicht, status, STATUS_TEXT, stufeShare, shareColor, zeitlimit, escapeHtml
+    question, label, shortText, tipp, istLeicht, status, STATUS_TEXT, stufeShare, shareColor, zeitlimit, escapeHtml
   };
 })();

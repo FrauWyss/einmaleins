@@ -17,6 +17,11 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 - Alle Stufen sind immer offen. Die Schüler:innen wählen selbst, was sie üben. Die Seite merkt sich die zuletzt geübte Stufe.
 - Welche Reihen dabei sind, legst du pro Klasse fest (Standard: alle). Reihen 1 bis 10 gehören zu den Stufen 1 und 2, Reihen 11 bis 20 zu den Stufen 3 und 4.
 
+## Online und Offline üben
+
+- **🔴 Online:** mit Zeitlimit. Nur so werden Rechnungen grün, und nur das zählt für Follower und Setup.
+- **🌙 Offline:** ohne Zeit, für die schwierigen Rechnungen (rot und orange) der gewählten Stufe bzw. Reihe. Bei Fehlern gibt es einen Rechentipp (z. B. 7 ⋅ 8 = 7 ⋅ 5 + 7 ⋅ 3 = 35 + 21 = 56). Offline-Runden werden nicht gespeichert: Sie machen nichts grün, aber auch nichts rot.
+
 ## Dein Kanal (Gamification)
 
 - Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem eigenen Livestream-Kanal **@Math + Vorname** (z. B. @MathLisa).

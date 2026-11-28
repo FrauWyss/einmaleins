@@ -191,7 +191,7 @@ body.playing #view-play { margin-top: 0 !important; }
   .card.play .answer-box { font-size: clamp(2.6rem, 11vh, 4.4rem); }
   .card.play {
     display: grid; grid-template-columns: 1fr 400px; column-gap: 2rem; align-items: center;
-    grid-template-areas: "top top" "timer timer" "q keys" "a keys" "fb keys" "dots dots";
+    grid-template-areas: "top top" "timer timer" "q keys" "a keys" "fb keys" "tip keys" "dots dots";
     padding: 1rem 1.5rem;
   }
   .card.play .play-top { grid-area: top; margin-bottom: .5rem; }
@@ -201,6 +201,7 @@ body.playing #view-play { margin-top: 0 !important; }
   .card.play .feedback { grid-area: fb; align-self: start; margin: 0; }
   .card.play .keypad { grid-area: keys; width: 100%; }
   .card.play .dots { grid-area: dots; margin-top: .75rem; }
+  .card.play .tipp { grid-area: tip; align-self: start; margin-top: .5rem; }
 }
 /* wenig Höhe: etwas kompakter */
 @media (max-height: 760px) and (orientation: portrait) {
@@ -408,3 +409,25 @@ table.list { width: 100%; border-collapse: collapse; font-size: .92rem; }
 
 .ph-avatar { overflow: hidden; }
 .ph-avatar svg { width: 100%; height: 100%; display: block; }
+
+/* Offline-Modus */
+.offline-btn { background: #24242a; color: #d6d6de; border: 1px solid var(--line); }
+.offline-badge { background: #eef0f4; color: #3b4256; border-radius: 999px; padding: .15rem .6rem; font-size: .8rem; font-weight: 800; }
+.play.offline .timer { visibility: hidden; }
+.tipp { background: #f4f1ff; color: #3b2d84; border-radius: 12px; padding: .5rem .8rem; font-size: .95rem; font-weight: 700; margin: 0 auto .75rem; max-width: 360px; }
+.stats-row.zwei { grid-template-columns: repeat(2, 1fr); }
+
+.modus-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: 1rem; }
+.modus { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .85rem 1rem; }
+.modus .m-title { font-size: 1.25rem; font-weight: 900; }
+.modus .m-sub { font-size: .8rem; font-weight: 600; opacity: .85; }
+
+/* Touch: Rechenansicht stabil, keine verlorenen Tipper */
+body.playing { overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; width: 100%; }
+body.playing #view-play, .keypad, .keypad button { touch-action: none; }
+.card.play, .keypad button {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.keypad button { transition: transform .06s, background .06s; }
+.keypad button.pressed { transform: translateY(2px) scale(.97); background: #dfe2e8; box-shadow: none; }
+.keypad button.ok.pressed { background: #c9ced8; }

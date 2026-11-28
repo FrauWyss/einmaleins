@@ -71,8 +71,15 @@
     try { state.sessions = await API.studentSessions(state.code); } catch (e) { state.sessions = []; }
   }
 
+  // Speichert Avatar bzw. Kanal im Profil; gibt eine Fehlermeldung zurück oder null
   async function saveProfile(avatar, kanal) {
-    try { await API.studentSaveProfile(state.code, avatar || null, kanal || null); } catch (e) { /* nächstes Mal */ }
+    try {
+      const ok = await API.studentSaveProfile(state.code, avatar || null, kanal || null);
+      return ok === false ? 'Profil nicht gefunden.' : null;
+    } catch (e) {
+      console.error('Profil speichern', e);
+      return e.message || String(e);
+    }
   }
 
   async function loadStats() {
@@ -146,9 +153,16 @@
     sel.innerHTML = opts;
     if ([...sel.options].some(o => o.value === old)) sel.value = old;
     $('btn-start').disabled = !state.stufe;
-    $('btn-start').textContent = state.stufe
-      ? 'Stufe ' + state.stufe + ' üben (' + s.aufgaben_pro_runde + ' Aufgaben)'
-      : 'Runde starten';
+    $('btn-offline').disabled = !state.stufe;
+    if (state.stufe) {
+      const schwer = Facts.stufeFacts(s, state.stufe).filter(k => ['red', 'orange'].includes(Facts.status(state.stats[k], s.ziel))).length;
+      $('offline-hint').textContent = schwer
+        ? 'Offline übst du in Ruhe deine ' + schwer + ' schwierigen Rechnungen aus Stufe ' + state.stufe + '. Das zählt nicht für grün, es geht aber auch nichts verloren.'
+        : 'Offline übst du in Ruhe, ohne Zeit. Das zählt nicht für grün, es geht aber auch nichts verloren.';
+    }
+    $('btn-start').querySelector('.m-sub').textContent = state.stufe
+      ? 'Stufe ' + state.stufe + ', mit Zeit, zählt für grün'
+      : 'live, mit Zeit, zählt für grün';
 
     // Erklärung (nur aufgeklappt sichtbar)
     const lim = digits => fmt(s.lesezeit + digits * s.tippzeit);
@@ -240,10 +254,19 @@
         }));
         if (!first) bg.querySelector('#av-cancel').addEventListener('click', close);
         bg.querySelector('#av-save').addEventListener('click', async () => {
+          const btn = bg.querySelector('#av-save');
+          btn.disabled = true;
+          const err = await saveProfile(av, null);
+          btn.disabled = false;
           state.avatar = av;
+          if (err) {
+            let p = bg.querySelector('.av-err');
+            if (!p) { p = document.createElement('p'); p.className = 'error av-err'; btn.parentElement.before(p); }
+            p.textContent = 'Der Avatar konnte nicht gespeichert werden. Bitte sag es deiner Lehrperson. (' + err + ')';
+            return;
+          }
           close();
           renderKanal();
-          await saveProfile(av, null);
         });
         draw();
       });
@@ -329,12 +352,25 @@
     return pool[pool.length - 1];
   }
 
-  function startRound() {
+  // Offline: vor allem die schwierigen Rechnungen (rot, dann orange, dann noch nicht geübt)
+  function offlinePool(all) {
+    const st = k => Facts.status(state.stats[k], state.settings.ziel);
+    let pool = all.filter(k => st(k) === 'red' || st(k) === 'orange');
+    if (pool.length < 6) pool = pool.concat(all.filter(k => st(k) === 'none').slice(0, 10 - pool.length));
+    return pool.length ? pool : all;
+  }
+
+  function startRound(offline) {
+    offline = offline === true;
     if (!state.stufe) return;
-    const pool = poolFor($('sel-reihe').value);
+    let pool = poolFor($('sel-reihe').value);
     if (!pool.length) return;
+    if (offline) pool = offlinePool(pool);
+    state.lastOffline = offline;
+    $('offline-badge').classList.toggle('hidden', !offline);
+    document.querySelector('.card.play').classList.toggle('offline', offline);
     state.round = {
-      pool, stufe: state.stufe, n: state.settings.aufgaben_pro_runde, i: 0, results: [], recent: [], used: {},
+      offline, pool, stufe: state.stufe, n: state.settings.aufgaben_pro_runde, i: 0, results: [], recent: [], used: {},
       retry: [], current: null, input: '', t0: 0, locked: false, correcting: false, timerId: null,
       greenBefore: new Set(Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green')),
       kanalBefore: kanalState()
@@ -365,8 +401,9 @@
     $('answer-box').className = 'answer-box';
     $('feedback').textContent = '';
     $('play-count').textContent = (R.i + 1) + ' / ' + R.n;
+    const old = document.querySelector('.play .tipp'); if (old) old.remove();
     renderDots();
-    startTimer(R.current.limit);
+    if (!R.offline) startTimer(R.current.limit);
     R.t0 = performance.now();
   }
 
@@ -430,22 +467,29 @@
     const R = state.round;
     if (!R.input) return;
     R.locked = true;
-    stopTimer();
+    if (!R.offline) stopTimer();
     const ms = Math.round(performance.now() - R.t0);
     const correct = +R.input === R.current.q.answer;
     const limit = R.current.limit;
-    const fast = correct && ms <= limit * 1000;
+    // offline zählt jede richtige Antwort, Zeit spielt keine Rolle
+    const fast = correct && (R.offline || ms <= limit * 1000);
     R.results.push({ fact: R.current.fact, flip: R.current.flip, correct, ms, fast });
 
-    // lokale Statistik sofort nachführen (Server rechnet gleich)
-    const st = state.stats[R.current.fact] || { attempts: 0, correct: 0, fast: 0, streak: 0 };
-    st.attempts++; st.correct += correct ? 1 : 0; st.fast += fast ? 1 : 0;
-    st.streak = fast ? st.streak + 1 : 0; st.last_correct = correct; st.last_ms = ms;
-    state.stats[R.current.fact] = st;
+    // lokale Statistik sofort nachführen (Server rechnet gleich); offline wird nichts verändert
+    if (!R.offline) {
+      const st = state.stats[R.current.fact] || { attempts: 0, correct: 0, fast: 0, streak: 0 };
+      st.attempts++; st.correct += correct ? 1 : 0; st.fast += fast ? 1 : 0;
+      st.streak = fast ? st.streak + 1 : 0; st.last_correct = correct; st.last_ms = ms;
+      state.stats[R.current.fact] = st;
+    }
 
     const box = $('answer-box');
     let wait = 650;
-    if (correct && fast) {
+    if (correct && R.offline) {
+      box.className = 'answer-box ok';
+      $('feedback').textContent = ['✓ Richtig!', '✓ Genau!', '✓ Super!', '✓ Stimmt!'][R.i % 4];
+      wait = 800;
+    } else if (correct && fast) {
       box.className = 'answer-box ok';
       $('feedback').textContent = '✓ Super!';
     } else if (correct) {
@@ -463,6 +507,14 @@
       box.textContent = '';
       box.className = 'answer-box wrong';
       $('feedback').innerHTML = '✗ Richtig ist <b>' + esc(R.current.q.text + ' = ' + R.current.q.answer) + '</b>. Tippe es ein.';
+      if (R.offline) {
+        // Rechentipp zeigen und die Rechnung früher wiederholen
+        const t = document.createElement('div');
+        t.className = 'tipp';
+        t.textContent = '💡 ' + Facts.tipp(R.current.fact, R.current.flip);
+        $('feedback').after(t);
+        const r = R.retry.find(x => x.fact === R.current.fact); if (r) r.at = R.i + 2;
+      }
       return;
     }
     R.i++;
@@ -484,6 +536,10 @@
   async function finishRound() {
     const R = state.round;
     clearTimeout(R.timerId);
+    if (R.offline) return finishOffline();
+    $('lbl-fast').textContent = 'richtig und schnell';
+    $('stat-slow').classList.remove('hidden');
+    document.querySelector('#view-result .stats-row').classList.remove('zwei');
     const fast = R.results.filter(r => r.fast).length;
     const slow = R.results.filter(r => r.correct && !r.fast).length;
     const wrong = R.results.filter(r => !r.correct).length;
@@ -540,6 +596,36 @@
     state.round = null;
   }
 
+  function finishOffline() {
+    const R = state.round;
+    const ok = R.results.filter(r => r.correct).length;
+    const wrong = R.results.length - ok;
+    $('res-title').textContent = '🌙 Offline-Training geschafft!';
+    $('res-fast').textContent = ok;
+    $('lbl-fast').textContent = 'richtig';
+    $('stat-slow').classList.add('hidden');
+    document.querySelector('#view-result .stats-row').classList.add('zwei');
+    $('res-wrong').textContent = wrong;
+    $('recap').innerHTML =
+      '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR) + '</div>' +
+      '<div class="grow"><div class="muted small">@' + esc(Kanal.kanalName(state.me.nickname)) + ', offline</div>' +
+      '<div>Offline übst du in Ruhe, ohne Zeit. Das zählt nicht für grün, aber es geht auch nichts verloren. ' +
+      'Wenn du dich sicher fühlst, geh <b>live</b> und zeig es deiner Community! 🔴</div></div>';
+    const weak = [...new Set(R.results.filter(r => !r.correct).map(r => r.fact + '|' + r.flip))];
+    $('res-new').innerHTML = '';
+    $('res-practice').innerHTML = weak.length
+      ? '<p class="muted">Diese Rechnungen haben dir noch Mühe gemacht:</p><p>' + weak.map(x => { const [k, f] = x.split('|'); return '<span class="chip">' + esc(Facts.label(k, f === 'true')) + '</span>'; }).join(' ') + '</p>'
+      : '';
+    $('res-error').textContent = '';
+    state.chat = [
+      { user: 'lena.rechnet', color: '#ff9ad5', text: 'offline geübt? 💪 respekt' },
+      { user: 'zahlenfan_07', color: '#6ee7ff', text: 'wir warten auf den nächsten Live-Stream 👀' },
+      { user: 'mo_math', color: '#ffd36b', text: 'Übung macht den Profi 🚀' }
+    ];
+    show('result');
+    state.round = null;
+  }
+
   function abortRound() {
     const R = state.round;
     if (!R) return;
@@ -551,13 +637,35 @@
   // ---------------- Ereignisse ----------------
   $('form-login').addEventListener('submit', e => { e.preventDefault(); login($('inp-code').value); });
   $('btn-logout').addEventListener('click', logout);
-  $('btn-start').addEventListener('click', startRound);
+  $('btn-start').addEventListener('click', () => startRound(false));
+  $('btn-offline').addEventListener('click', () => startRound(true));
   $('btn-avatar').addEventListener('click', () => openAvatarEditor(false));
   $('btn-setup').addEventListener('click', openSetup);
-  $('btn-again').addEventListener('click', async () => { await refreshSettings(); renderHome(); startRound(); });
+  $('btn-again').addEventListener('click', async () => { await refreshSettings(); renderHome(); startRound(state.lastOffline); });
   $('btn-home').addEventListener('click', async () => { await refreshSettings(); renderHome(); show('home'); });
   $('btn-abort').addEventListener('click', abortRound);
-  $('keypad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) press(b.dataset.k); });
+  // Tasten reagieren sofort beim Berühren (pointerdown), nicht erst beim Loslassen.
+  // So gehen auf dem iPad keine schnellen Tipper verloren.
+  const keypad = $('keypad');
+  keypad.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    e.preventDefault();
+    b.classList.add('pressed');
+    setTimeout(() => b.classList.remove('pressed'), 120);
+    press(b.dataset.k);
+  });
+  // Klick-Ereignisse ignorieren (sonst würde doppelt gezählt); Tastatur-Enter auf Knöpfen verhindern
+  keypad.addEventListener('click', e => e.preventDefault());
+  keypad.addEventListener('contextmenu', e => e.preventDefault());
+  // Während dem Üben: kein Scrollen und kein Zoomen
+  document.addEventListener('touchmove', e => {
+    if (document.body.classList.contains('playing')) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => {
+    if (document.body.classList.contains('playing')) e.preventDefault();
+  });
   document.addEventListener('keydown', e => {
     if (!state.round || $('view-play').classList.contains('hidden')) return;
     if (/^[0-9]$/.test(e.key)) press(e.key);
