@@ -3,6 +3,33 @@
   const $ = id => document.getElementById(id);
   const esc = Facts.escapeHtml;
 
+  // ---------------- Eigene Dialoge (statt Browser-Fenster, die manche Browser blockieren) ----------------
+  function dialog({ title, text, input, value, ok, danger, cancel = true }) {
+    return new Promise(resolve => {
+      const bg = document.createElement('div');
+      bg.className = 'modal-bg';
+      bg.innerHTML = '<div class="modal" style="max-width:440px">' +
+        '<h2>' + esc(title || '') + '</h2>' +
+        (text ? '<p class="muted">' + esc(text) + '</p>' : '') +
+        (input ? '<input type="text" id="dlg-input" maxlength="60" value="' + esc(value || '') + '">' : '') +
+        '<div class="row end" style="margin-top:1rem">' +
+        (cancel ? '<button class="ghost" id="dlg-cancel">Abbrechen</button>' : '') +
+        '<button id="dlg-ok" class="' + (danger ? 'danger' : '') + '">' + esc(ok || 'OK') + '</button></div></div>';
+      document.body.appendChild(bg);
+      const inp = bg.querySelector('#dlg-input');
+      const done = v => { bg.remove(); resolve(v); };
+      bg.querySelector('#dlg-ok').addEventListener('click', () => done(input ? inp.value : true));
+      if (cancel) bg.querySelector('#dlg-cancel').addEventListener('click', () => done(input ? null : false));
+      if (inp) {
+        inp.focus(); inp.select();
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(inp.value); if (e.key === 'Escape' && cancel) done(null); });
+      } else bg.querySelector('#dlg-ok').focus();
+    });
+  }
+  const ask = (title, text, value) => dialog({ title, text, input: true, value, ok: 'OK' });
+  const sure = (title, text, ok) => dialog({ title, text, ok: ok || 'Löschen', danger: true });
+  const showError = (e) => dialog({ title: 'Hat nicht geklappt', text: (e && e.message) || String(e), ok: 'OK', cancel: false });
+
   const state = {
     classes: [], cls: null, students: [], stats: [], sessions: [],
     byStudent: {}, viewStufe: null, tab: 'overview', signUp: false
@@ -37,7 +64,7 @@
         return;
       }
       showApp(user);
-      await loadClasses();
+      try { await loadClasses(); } catch (e2) { showError(e2); }
     } catch (err) {
       $('auth-error').style.color = '';
       $('auth-error').textContent = /invalid login/i.test(err.message) ? 'E-Mail oder Passwort stimmt nicht.' : err.message;
@@ -80,13 +107,15 @@
     for (const f of state.stats) if (state.byStudent[f.student_id]) state.byStudent[f.student_id][f.fact] = f;
   }
 
-  $('sel-class').addEventListener('change', e => selectClass(e.target.value));
+  $('sel-class').addEventListener('change', e => selectClass(e.target.value).catch(showError));
   $('btn-new-class').addEventListener('click', async () => {
-    const name = prompt('Name der neuen Klasse (z. B. B1a):');
+    const name = await ask('Neue Klasse', 'Name der Klasse, z. B. B1a', '');
     if (!name || !name.trim()) return;
-    const c = await API.createClass(name.trim().slice(0, 60));
-    await loadClasses(c.id);
-    switchTab('students');
+    try {
+      const c = await API.createClass(name.trim().slice(0, 60));
+      await loadClasses(c.id);
+      switchTab('students');
+    } catch (e) { showError(e); }
   });
 
   // ---------------- Tabs ----------------
@@ -279,19 +308,21 @@
 
   async function studentAction(act, id) {
     const s = state.students.find(x => x.id === id);
-    if (act === 'rename') {
-      const n = prompt('Neuer Name für ' + s.nickname + ':', s.nickname);
-      if (!n || !n.trim()) return;
-      await API.renameStudent(id, n.trim().slice(0, 40));
-    } else if (act === 'reset') {
-      if (!confirm('Alle Ergebnisse von ' + s.nickname + ' löschen? Der Code bleibt gleich.')) return;
-      await API.resetStudent(id);
-    } else if (act === 'delete') {
-      if (!confirm(s.nickname + ' mit allen Ergebnissen endgültig löschen?')) return;
-      await API.deleteStudent(id);
-    }
-    await loadClassData();
-    renderAll();
+    try {
+      if (act === 'rename') {
+        const n = await ask('Umbenennen', 'Neuer Name für ' + s.nickname, s.nickname);
+        if (!n || !n.trim()) return;
+        await API.renameStudent(id, n.trim().slice(0, 40));
+      } else if (act === 'reset') {
+        if (!await sure('Zurücksetzen?', 'Alle Ergebnisse von ' + s.nickname + ' werden gelöscht. Der Code bleibt gleich.', 'Zurücksetzen')) return;
+        await API.resetStudent(id);
+      } else if (act === 'delete') {
+        if (!await sure('Löschen?', s.nickname + ' wird mit allen Ergebnissen endgültig gelöscht.')) return;
+        await API.deleteStudent(id);
+      }
+      await loadClassData();
+      renderAll();
+    } catch (e) { showError(e); }
   }
 
   $('btn-add-students').addEventListener('click', async () => {
@@ -305,7 +336,7 @@
       await loadClassData();
       renderAll();
     } catch (e) {
-      alert('Hat nicht geklappt: ' + e.message);
+      showError(e);
     } finally {
       btn.disabled = false;
     }
@@ -435,12 +466,15 @@
   });
 
   $('btn-delete-class').addEventListener('click', async () => {
-    const name = prompt('Zum Löschen den Namen der Klasse eintippen: «' + state.cls.name + '»');
-    if (name !== state.cls.name) return;
-    await API.deleteClass(state.cls.id);
-    state.cls = null;
-    await loadClasses();
-    switchTab('overview');
+    const name = await ask('Klasse löschen', 'Zum endgültigen Löschen den Namen der Klasse eintippen: ' + state.cls.name, '');
+    if (name === null) return;
+    if (name.trim() !== state.cls.name) { showError(new Error('Der Name stimmt nicht. Die Klasse wurde nicht gelöscht.')); return; }
+    try {
+      await API.deleteClass(state.cls.id);
+      state.cls = null;
+      await loadClasses();
+      switchTab('overview');
+    } catch (e) { showError(e); }
   });
 
   // ---------------- Start ----------------
@@ -455,7 +489,7 @@
     try {
       const user = await API.getUser();
       showApp(user);
-      if (user) await loadClasses();
+      if (user) { try { await loadClasses(); } catch (e2) { showError(e2); } }
     } catch (e) {
       showApp(null);
       $('auth-error').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
