@@ -147,6 +147,7 @@
       if (st === 'red') res.red.push(k);
     }
     const sess = state.sessions.filter(x => x.student_id === s.id);
+    res.kanal = Kanal.compute(set, mine, sess, s.kanal || {});
     res.rounds = sess.length;
     res.week = sess.filter(x => Date.now() - new Date(x.started_at) < 7 * 864e5).length;
     return res;
@@ -231,18 +232,19 @@
       : '<p class="muted">Noch keine Daten. Sobald die Klasse übt, siehst du hier, welche Rechnungen am meisten Mühe machen.</p>';
 
     // Tabelle
-    let html = '<tr><th>Name</th>' + aktiv.map(st => '<th title="' + esc(st.name) + '">Stufe ' + st.n + '</th>').join('') +
+    let html = '<tr><th>Name</th><th>Kanal</th>' + aktiv.map(st => '<th title="' + esc(st.name) + '">Stufe ' + st.n + '</th>').join('') +
       '<th>Runden</th><th>zuletzt aktiv</th><th>zuletzt falsch</th></tr>';
     const rows = state.students.map((s, i) => ({ s, sum: sums[i] }));
     rows.sort((a, b) => a.sum.green - b.sum.green);
     for (const { s, sum } of rows) {
-      html += '<tr class="click" data-id="' + s.id + '"><td><b>' + esc(s.nickname) + '</b></td>' +
+      html += '<tr class="click" data-id="' + s.id + '"><td style="white-space:nowrap"><span class="mini-av">' + Kanal.avatarHead(s.avatar || Kanal.DEFAULT_AVATAR) + '</span><b>' + esc(s.nickname) + '</b></td>' +
+        '<td style="white-space:nowrap"><b>' + Kanal.fmtFollower(sum.kanal.followers) + '</b> <span class="muted small">' + esc(sum.kanal.titel) + '</span></td>' +
         aktiv.map(st => { const x = sum.stufen[st.n]; return '<td style="white-space:nowrap">' + bar(x.g, x.t) + pct(x.g, x.t) + ' %</td>'; }).join('') +
-        '<td>' + sum.rounds + (sum.week ? ' <span class="muted small">(' + sum.week + ' diese Woche)</span>' : '') + '</td>' +
+        '<td style="white-space:nowrap">' + sum.rounds + (sum.week ? ' <span class="muted small">(' + sum.week + ' diese Woche)</span>' : '') + '</td>' +
         '<td>' + ago(s.last_active) + '</td>' +
         '<td>' + sum.red.slice(0, 4).map(k => '<span class="chip">' + esc(Facts.shortText(k)) + '</span>').join('') + (sum.red.length > 4 ? ' <span class="muted small">+' + (sum.red.length - 4) + '</span>' : '') + '</td></tr>';
     }
-    if (!n) html += '<tr><td colspan="9" class="muted">Noch keine Schüler:innen. Erfasse sie im Tab «Schüler:innen».</td></tr>';
+    if (!n) html += '<tr><td colspan="10" class="muted">Noch keine Schüler:innen. Erfasse sie im Tab «Schüler:innen».</td></tr>';
     $('tbl-overview').innerHTML = html;
     $('tbl-overview').querySelectorAll('tr.click').forEach(tr => tr.addEventListener('click', () => openStudent(tr.dataset.id)));
   }
@@ -263,9 +265,10 @@
       '<div class="seg" id="m-seg">' + aktiv.map(st => '<button data-stufe="' + st.n + '">Stufe ' + st.n + '</button>').join('') + '</div>' +
       '<button class="ghost" id="m-close">Schliessen ✕</button></div>' +
       '<p class="muted">' + sum.green + ' von ' + sum.total + ' Rechnungen automatisiert, ' + sum.rounds + ' Runden, zuletzt aktiv: ' + ago(s.last_active) + '</p>' +
-      '<p class="small" id="m-title" style="font-weight:600"></p>' +
+      '<div class="m-grid"><div><p class="small" id="m-title" style="font-weight:600"></p>' +
       '<div id="m-heat"></div>' +
-      '<div class="legend"><span><i style="background:var(--green)"></i>sitzt</span><span><i style="background:var(--orange)"></i>richtig, aber noch nicht automatisiert</span><span><i style="background:var(--red)"></i>zuletzt falsch</span><span><i style="background:var(--none)"></i>noch nicht geübt</span></div></div>';
+      '<div class="legend"><span><i style="background:var(--green)"></i>sitzt</span><span><i style="background:var(--orange)"></i>richtig, aber noch nicht automatisiert</span><span><i style="background:var(--red)"></i>zuletzt falsch</span><span><i style="background:var(--none)"></i>noch nicht geübt</span></div></div>' +
+      '<div><div id="m-phone"></div><p class="small muted" style="text-align:center;margin-top:.5rem">Live-Tage diese Woche: <b>' + sum.kanal.wocheTage + '</b>, Gegenstände: <b>' + sum.kanal.got.length + ' von 40</b></p></div></div></div>';
     document.body.appendChild(bg);
     const draw = n => {
       const st = Facts.STUFEN[n - 1];
@@ -281,6 +284,11 @@
       });
     };
     if (aktiv.length) draw(aktiv[0].n);
+    Kanal.phone(bg.querySelector('#m-phone'), {
+      nickname: s.nickname, followers: sum.kanal.followers, viewers: sum.kanal.viewers, live: sum.kanal.live,
+      owned: sum.kanal.owned, warn: sum.kanal.warn, led: (s.kanal || {}).led, avatar: s.avatar || Kanal.DEFAULT_AVATAR,
+      chat: Kanal.startChat(sum.kanal)
+    });
     bg.querySelectorAll('#m-seg button').forEach(b => b.addEventListener('click', () => draw(+b.dataset.stufe)));
     const close = () => { bg.remove(); document.querySelectorAll('.tooltip').forEach(t => t.classList.add('hidden')); };
     bg.querySelector('#m-close').addEventListener('click', close);

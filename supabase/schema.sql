@@ -51,6 +51,9 @@ create table if not exists public.students (
   last_active  timestamptz
 );
 create index if not exists students_class_idx on public.students(class_id);
+-- Avatar (Haut, Frisur, Haare, Hoodie, Brille) und Kanal (gesammelte/ausgeblendete Gegenstände, LED-Farbe)
+alter table public.students add column if not exists avatar jsonb;
+alter table public.students add column if not exists kanal jsonb not null default '{}'::jsonb;
 
 -- Eine Zeile pro Schüler:in und Rechnung.
 -- fact: 'm-7-8' = Reihe 7, Faktor 8, Malrechnung (7 ⋅ 8 bzw. 8 ⋅ 7)
@@ -134,7 +137,7 @@ as $$
 declare
   r record;
 begin
-  select s.id, s.nickname, c.name as class_name, c.settings
+  select s.id, s.nickname, s.avatar, s.kanal, c.name as class_name, c.settings
     into r
     from students s join classes c on c.id = s.class_id
    where s.code = upper(trim(p_code));
@@ -142,7 +145,8 @@ begin
     return null;
   end if;
   update students set last_active = now() where id = r.id;
-  return json_build_object('nickname', r.nickname, 'class_name', r.class_name, 'settings', r.settings);
+  return json_build_object('nickname', r.nickname, 'class_name', r.class_name, 'settings', r.settings,
+                           'avatar', r.avatar, 'kanal', r.kanal);
 end;
 $$;
 
@@ -256,6 +260,47 @@ begin
   return json_build_object('aufgaben', n_total, 'richtig', n_correct, 'schnell', n_fast);
 end;
 $$;
+
+-- Übungstage der letzten 120 Tage (für Live-Tage und Treue-Bonus)
+create or replace function public.student_sessions(p_code text)
+returns json
+language sql
+security definer
+set search_path = public
+as $$
+  select coalesce(json_agg(json_build_object('started_at', x.started_at, 'aufgaben', x.aufgaben) order by x.started_at), '[]'::json)
+    from sessions x
+    join students s on s.id = x.student_id
+   where s.code = upper(trim(p_code))
+     and x.started_at > now() - interval '120 days';
+$$;
+
+-- Avatar und Kanal speichern
+create or replace function public.student_save_profile(p_code text, p_avatar jsonb, p_kanal jsonb)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_avatar is not null and (jsonb_typeof(p_avatar) <> 'object' or length(p_avatar::text) > 500) then
+    raise exception 'Ungültiger Avatar';
+  end if;
+  if p_kanal is not null and (jsonb_typeof(p_kanal) <> 'object' or length(p_kanal::text) > 3000) then
+    raise exception 'Ungültige Kanal-Daten';
+  end if;
+  update students
+     set avatar = coalesce(p_avatar, avatar),
+         kanal  = coalesce(p_kanal, kanal)
+   where code = upper(trim(p_code));
+  return found;
+end;
+$$;
+
+revoke all on function public.student_sessions(text) from public;
+revoke all on function public.student_save_profile(text, jsonb, jsonb) from public;
+grant execute on function public.student_sessions(text) to anon, authenticated;
+grant execute on function public.student_save_profile(text, jsonb, jsonb) to anon, authenticated;
 
 revoke all on function public.student_login(text) from public;
 revoke all on function public.student_stats(text) from public;

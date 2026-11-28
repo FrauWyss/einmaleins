@@ -17,6 +17,18 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 - Alle Stufen sind immer offen. Die Schüler:innen wählen selbst, was sie üben. Die Seite merkt sich die zuletzt geübte Stufe.
 - Welche Reihen dabei sind, legst du pro Klasse fest (Standard: alle). Reihen 1 bis 10 gehören zu den Stufen 1 und 2, Reihen 11 bis 20 zu den Stufen 3 und 4.
 
+## Dein Kanal (Gamification)
+
+- Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem eigenen Livestream-Kanal **@Math + Vorname** (z. B. @MathLisa).
+- Beim ersten Anmelden gestalten sie ihren **Avatar** (Hautfarbe, Frisur, Haarfarbe, Hoodie, Brille). Später über den Knopf «Avatar».
+- **Follower** wachsen mit den grünen Rechnungen: Stufe 1 fertig ≈ 10K, Stufe 1 und 2 ≈ 100K, dazu Stufe 3 ≈ 1 Mio., alles grün = 10 Mio. Treue-Bonus für Übungstage in den letzten 30 Tagen.
+- **Ruhm-Titel:** Newcomer, Aufsteiger:in, Creator, Partner, Star, Legende (mit Plaketten an der Wand).
+- **40 Gegenstände** fürs Setup: jede komplett grüne Reihe einer Stufe schaltet einen frei. Unter «Mein Setup» kann man sie ein- und ausschalten und die LED-Farbe wählen. Gesperrte sind grau mit Hinweis, wie man sie bekommt.
+- Wird eine Reihe wieder rot, **flackert** der Gegenstand (⚠️) und ein paar Follower machen Pause, bis die Reihe wieder grün ist.
+- Der **Chat** ist komplett automatisch und nur positiv (keine echten Nachrichten zwischen Schüler:innen). Er reagiert auf neue grüne Rechnungen, neue Gegenstände, Verluste («ich glaub an dich, komme später wieder») und Übungstage.
+- **Live-Tage:** Wochenziel 3 Übungstage. LIVE leuchtet, wenn heute geübt wurde.
+- Es gibt **keinen Vergleich** zwischen Schüler:innen. Die Lehrperson sieht Follower, Titel und das Handy jeder Person auf ihrer Seite.
+
 ## So funktioniert das Automatisieren
 
 - Jede Rechnung hat pro Person einen Status:

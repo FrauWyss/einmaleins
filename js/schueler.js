@@ -5,7 +5,10 @@
   const CODE_KEY = 'einmaleins-code';
   const STUFE_KEY = 'einmaleins-stufe';
 
-  const state = { code: null, me: null, settings: null, stats: {}, stufe: null, viewStufe: null, round: null };
+  const state = {
+    code: null, me: null, settings: null, stats: {}, sessions: [], kanal: {}, avatar: null,
+    stufe: null, viewStufe: null, round: null, chat: null, chatTimer: null
+  };
 
   function fmt(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
 
@@ -13,7 +16,21 @@
   function show(view) {
     ['login', 'home', 'play', 'result'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
     $('btn-logout').classList.toggle('hidden', view === 'login' || view === 'play');
+    document.body.classList.toggle('playing', view === 'play');
+    if (view !== 'home') stopChatLoop();
     window.scrollTo(0, 0);
+  }
+
+  // ---------------- Eigene Dialoge ----------------
+  function modal(html, onReady) {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal">' + html + '</div>';
+    document.body.appendChild(bg);
+    const close = () => bg.remove();
+    bg.addEventListener('click', e => { if (e.target === bg) close(); });
+    if (onReady) onReady(bg, close);
+    return close;
   }
 
   // ---------------- Anmelden ----------------
@@ -25,11 +42,16 @@
       state.code = code.trim().toUpperCase();
       state.me = me;
       state.settings = Facts.withDefaults(me.settings);
+      state.avatar = me.avatar || null;
+      state.kanal = me.kanal || {};
+      state.chat = null;
       try { localStorage.setItem(CODE_KEY, state.code); } catch (e) { /* ignorieren */ }
       await loadStats();
+      await loadSessions();
       state.stufe = null;
       renderHome();
       show('home');
+      if (!state.avatar) openAvatarEditor(true);
       return true;
     } catch (e) {
       $('login-error').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
@@ -45,6 +67,14 @@
     } catch (e) { /* offline: alte Einstellungen behalten */ }
   }
 
+  async function loadSessions() {
+    try { state.sessions = await API.studentSessions(state.code); } catch (e) { state.sessions = []; }
+  }
+
+  async function saveProfile(avatar, kanal) {
+    try { await API.studentSaveProfile(state.code, avatar || null, kanal || null); } catch (e) { /* nächstes Mal */ }
+  }
+
   async function loadStats() {
     const rows = await API.studentStats(state.code);
     state.stats = {};
@@ -53,7 +83,8 @@
 
   function logout() {
     try { localStorage.removeItem(CODE_KEY); } catch (e) { /* ignorieren */ }
-    state.code = null; state.me = null;
+    state.code = null; state.me = null; state.chat = null;
+    stopChatLoop();
     $('inp-code').value = '';
     show('login');
   }
@@ -90,7 +121,7 @@
       const c = counts(facts);
       const info = c.green + ' von ' + facts.length + ' sitzen';
       html += '<button class="stufe' + (st.n === state.stufe ? ' active' : '') + '" data-stufe="' + st.n + '">' +
-        '<span class="st-top"><span class="st-n">Stufe ' + st.n + '</span><span class="st-bsp">' + esc(st.beispiel) + '</span></span>' +
+        '<span class="st-n">Stufe ' + st.n + '</span>' +
         '<span class="st-name">' + esc(st.name) + '</span>' +
         '<span class="progressbar">' + progressHtml(c, facts.length) + '</span>' +
         '<span class="st-info">' + info + '</span></button>';
@@ -119,14 +150,21 @@
       ? 'Stufe ' + state.stufe + ' üben (' + s.aufgaben_pro_runde + ' Aufgaben)'
       : 'Runde starten';
 
+    // Erklärung (nur aufgeklappt sichtbar)
     const lim = digits => fmt(s.lesezeit + digits * s.tippzeit);
-    $('rule-text').textContent = 'Eine Rechnung sitzt, wenn du sie ' + s.ziel + '-mal hintereinander richtig und schnell löst: ' +
-      'einstellige Resultate in ' + lim(1) + ' Sek., zweistellige in ' + lim(2) + ' Sek.' +
-      (aktiv.some(st => st.gross) ? ' Beim grossen 1⋅1 hast du ' + fmt(s.zuschlag_gross) + ' Sek. mehr.' : '') +
-      (s.zuschlag_division ? ' Bei Divisionen ' + fmt(s.zuschlag_division) + ' Sek. mehr.' : '') +
-      (s.leichte_reihen.length && s.abzug_leicht ? ' Die ' + s.leichte_reihen.map(r => r + 'er').join(', ').replace(/, ([^,]*)$/, ' und $1') + ' sind Merkreihen, dort hast du ' + fmt(s.abzug_leicht) + ' Sek. weniger.' : '') +
-      (s.abzug_einer ? ' Mit einer 1 in der Rechnung (1 ⋅ 7, 7 : 1, 7 : 7) gibt es nichts zu rechnen: ' + fmt(Math.max(1, s.lesezeit + s.tippzeit - s.abzug_einer)) + ' Sek.' : '') +
-      ' Deine Antwort wird automatisch abgeschickt, sobald du genug Ziffern getippt hast. Nicht zählen, auswendig wissen!';
+    const leicht = s.leichte_reihen.map(r => r + 'er').join(', ').replace(/, ([^,]*)$/, ' und $1');
+    $('explain-body').innerHTML =
+      '<p>Jedes Feld ist eine Rechnung. Die Farbe zeigt, wie gut du sie schon auswendig kannst:</p><ul>' +
+      '<li><b>Grün:</b> Sitzt! Du hast sie ' + s.ziel + '-mal hintereinander richtig und schnell gelöst.</li>' +
+      '<li><b>Orange:</b> Richtig, aber noch zu langsam oder noch nicht oft genug.</li>' +
+      '<li><b>Rot:</b> Beim letzten Mal falsch. Diese Rechnungen kommen öfter dran.</li>' +
+      '<li><b>Grau:</b> Noch nicht geübt.</li></ul>' +
+      '<p><b>Wie schnell ist schnell?</b> Einstellige Resultate in ' + lim(1) + ' Sek., zweistellige in ' + lim(2) + ' Sek.' +
+      (s.zuschlag_gross ? ' Beim grossen 1⋅1 hast du ' + fmt(s.zuschlag_gross) + ' Sek. mehr.' : '') +
+      (s.zuschlag_division ? ' Beim Dividieren ' + fmt(s.zuschlag_division) + ' Sek. mehr.' : '') +
+      (s.leichte_reihen.length && s.abzug_leicht ? ' Bei den ' + leicht + ' hast du ' + fmt(s.abzug_leicht) + ' Sek. weniger.' : '') +
+      (s.abzug_einer ? ' Mit einer 1 in der Rechnung (1 ⋅ 7, 7 : 7) hast du ' + fmt(Math.max(1, s.lesezeit + s.tippzeit - s.abzug_einer)) + ' Sek.' : '') +
+      '</p><p>Deine Antwort wird automatisch abgeschickt, sobald du genug Ziffern getippt hast. Nicht zählen, auswendig wissen! 💪</p>';
 
     // Umschalter für die Übersicht
     $('seg-stufe').innerHTML = aktiv.map(st => '<button data-stufe="' + st.n + '" class="' + (st.n === state.viewStufe ? 'active' : '') + '">Stufe ' + st.n + '</button>').join('');
@@ -136,6 +174,123 @@
       renderHeatmap();
     }));
     renderHeatmap();
+    renderKanal();
+  }
+
+  // ---------------- Dein Kanal ----------------
+  function kanalState() {
+    return Kanal.compute(state.settings, state.stats, state.sessions, state.kanal);
+  }
+
+  function renderKanal() {
+    const c = kanalState();
+    // neu freigeschaltete Gegenstände merken
+    if (c.neu.length) {
+      state.kanal = Object.assign({}, state.kanal, { got: c.got });
+      saveProfile(null, state.kanal);
+    }
+    if (!state.chat) state.chat = Kanal.startChat(c);
+    Kanal.phone($('kanal-phone'), {
+      nickname: state.me.nickname, followers: c.followers, viewers: c.viewers, live: c.live,
+      owned: c.owned, warn: c.warn, led: state.kanal.led, avatar: state.avatar, chat: state.chat
+    });
+    const ziel = 3;
+    $('kanal-week').innerHTML = (c.wocheTage >= ziel ? '🔥 Wochenziel geschafft: ' : '🔴 Live-Tage diese Woche: ') +
+      '<b>' + c.wocheTage + ' von ' + ziel + '</b>';
+    startChatLoop();
+  }
+
+  function startChatLoop() {
+    stopChatLoop();
+    state.chatTimer = setInterval(() => {
+      if ($('view-home').classList.contains('hidden')) return;
+      const m = Kanal.randomPositiv();
+      state.chat = (state.chat || []).concat(m).slice(-5);
+      Kanal.pushChat($('kanal-phone'), m);
+    }, 6000);
+  }
+  function stopChatLoop() { if (state.chatTimer) { clearInterval(state.chatTimer); state.chatTimer = null; } }
+
+  // ---------------- Avatar-Editor ----------------
+  function openAvatarEditor(first) {
+    const A = Kanal.AVATAR_OPTIONEN;
+    let av = Object.assign({}, Kanal.DEFAULT_AVATAR, state.avatar || {});
+    modal(
+      '<h2>' + (first ? 'Willkommen! Gestalte deinen Avatar' : 'Dein Avatar') + '</h2>' +
+      (first ? '<p class="muted">Das bist du in deinem Kanal <b>@' + esc(Kanal.kanalName(state.me.nickname)) + '</b>. Du kannst es später jederzeit ändern.</p>' : '') +
+      '<div class="av-wrap"><div id="av-prev"></div><div>' +
+      '<div class="av-row"><b>Hautfarbe</b><div class="swatches" data-k="haut">' + A.haut.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Frisur</b><div class="chips" data-k="frisur">' + A.frisur.map(f => '<button data-v="' + f + '">' + Kanal.AVATAR_NAMEN[f] + '</button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Haarfarbe</b><div class="swatches" data-k="haar">' + A.haar.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Hoodie</b><div class="swatches" data-k="farbe">' + A.farbe.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Brille</b><div class="chips" data-k="brille"><button data-v="false">ohne</button><button data-v="true">mit</button></div></div>' +
+      '</div></div>' +
+      '<div class="row end" style="margin-top:1rem">' + (first ? '' : '<button class="ghost" id="av-cancel">Abbrechen</button>') + '<button class="cta" id="av-save">Speichern</button></div>',
+      (bg, close) => {
+        const draw = () => {
+          bg.querySelector('#av-prev').innerHTML = Kanal.avatarPreview(av);
+          bg.querySelectorAll('[data-k]').forEach(g => g.querySelectorAll('button').forEach(b => {
+            b.classList.toggle('on', String(av[g.dataset.k]) === b.dataset.v);
+          }));
+        };
+        bg.querySelectorAll('[data-k] button').forEach(b => b.addEventListener('click', () => {
+          const k = b.parentElement.dataset.k;
+          av[k] = k === 'brille' ? b.dataset.v === 'true' : b.dataset.v;
+          draw();
+        }));
+        if (!first) bg.querySelector('#av-cancel').addEventListener('click', close);
+        bg.querySelector('#av-save').addEventListener('click', async () => {
+          state.avatar = av;
+          close();
+          renderKanal();
+          await saveProfile(av, null);
+        });
+        draw();
+      });
+  }
+
+  // ---------------- Mein Setup ----------------
+  function openSetup() {
+    const c = kanalState();
+    const hidden = new Set(state.kanal.hidden || []);
+    const name = Kanal.kanalName(state.me.nickname);
+    const STUFEN_TITEL = { 1: 'Stufe 1, Kleines 1⋅1: Basics', 2: 'Stufe 2, Kleines 1⋅1 dividieren: Style', 3: 'Stufe 3, Grosses 1⋅1: Profi', 4: 'Stufe 4, Grosses 1⋅1 dividieren: Legende' };
+    let html = '<div class="row"><h2 class="grow" style="margin:0">Mein Setup</h2><button class="ghost" id="inv-close">Schliessen ✕</button></div>' +
+      '<p class="muted small">Jede komplett grüne Reihe schaltet einen Gegenstand frei. Freigeschaltete kannst du ein- und ausschalten.</p>' +
+      '<div class="av-row"><b>LED-Farbe</b><div class="swatches led-colors" data-k="led">' +
+      ['#8b6cff', '#ff6cb5', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#ffffff'].map(col => '<button class="swatch' + ((state.kanal.led || '#8b6cff') === col ? ' on' : '') + '" data-v="' + col + '" style="background:' + col + '"></button>').join('') + '</div></div>';
+    for (const n of [1, 2, 3, 4]) {
+      html += '<div class="inv-stufe"><h3>' + STUFEN_TITEL[n] + '</h3><div class="inv-grid">';
+      for (const it of Kanal.ITEMS.filter(x => x.stufe === n)) {
+        const st = c.status[it.id];
+        const reiheOk = state.settings.reihen.includes(it.reihe);
+        let info;
+        if (st === 'aktiv') info = 'freigeschaltet';
+        else if (st === 'kaputt') info = '⚠️ Mach die ' + it.reihe + 'er-Reihe wieder grün';
+        else info = reiheOk ? '🔒 ' + it.reihe + 'er-Reihe in Stufe ' + n + ' grün' : '🔒 im Moment nicht verfügbar';
+        html += '<div class="inv-item ' + st + '"><div class="inv-icon">' + Kanal.itemIcon(it.id, { led: state.kanal.led, name }) + '</div>' +
+          '<div class="inv-text"><b>' + esc(it.name) + '</b><span>' + esc(info) + '</span></div>' +
+          (st !== 'gesperrt' ? '<label class="switch"><input type="checkbox" data-id="' + it.id + '"' + (hidden.has(it.id) ? '' : ' checked') + '><i></i></label>' : '') +
+          '</div>';
+      }
+      html += '</div></div>';
+    }
+    modal(html, (bg, close) => {
+      bg.querySelector('#inv-close').addEventListener('click', close);
+      bg.querySelectorAll('.switch input').forEach(inp => inp.addEventListener('change', () => {
+        const h = new Set(state.kanal.hidden || []);
+        if (inp.checked) h.delete(inp.dataset.id); else h.add(inp.dataset.id);
+        state.kanal = Object.assign({}, state.kanal, { hidden: [...h] });
+        renderKanal();
+        saveProfile(null, state.kanal);
+      }));
+      bg.querySelectorAll('[data-k="led"] button').forEach(b => b.addEventListener('click', () => {
+        bg.querySelectorAll('[data-k="led"] button').forEach(x => x.classList.toggle('on', x === b));
+        state.kanal = Object.assign({}, state.kanal, { led: b.dataset.v });
+        renderKanal();
+        saveProfile(null, state.kanal);
+      }));
+    });
   }
 
   function renderHeatmap() {
@@ -181,7 +336,8 @@
     state.round = {
       pool, stufe: state.stufe, n: state.settings.aufgaben_pro_runde, i: 0, results: [], recent: [], used: {},
       retry: [], current: null, input: '', t0: 0, locked: false, correcting: false, timerId: null,
-      greenBefore: new Set(Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green'))
+      greenBefore: new Set(Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green')),
+      kanalBefore: kanalState()
     };
     renderDots();
     show('play');
@@ -349,14 +505,38 @@
     $('res-error').textContent = '';
     show('result');
 
+    $('recap').innerHTML = '';
     if (R.results.length) {
       try {
         await API.studentSubmit(state.code, R.results.map(r => ({ fact: r.fact, flip: r.flip, correct: r.correct, ms: r.ms })));
         await loadStats();
+        await loadSessions();
       } catch (e) {
         $('res-error').textContent = 'Speichern hat nicht geklappt: ' + e.message;
       }
     }
+    // Stream-Recap
+    const c0 = R.kanalBefore, c1 = kanalState();
+    const diff = c1.followers - c0.followers;
+    const neueItems = c1.neu.map(id => Kanal.ITEMS.find(x => x.id === id).name);
+    const verloren = [...R.greenBefore].filter(k => Facts.status(state.stats[k], state.settings.ziel) !== 'green').length;
+    const nowGreenAfter = Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green' && !R.greenBefore.has(k));
+    $('recap').innerHTML =
+      '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR) + '</div>' +
+      '<div class="grow"><div class="muted small">@' + esc(Kanal.kanalName(state.me.nickname)) + ', Stream-Recap</div>' +
+      '<b class="big ' + (diff >= 0 ? 'plus' : 'minus') + '">' + (diff >= 0 ? '+' : '−') + Kanal.fmtFollower(Math.abs(diff)) + ' Follower</b>' +
+      (c1.titel !== c0.titel ? '<div>🎉 Du bist jetzt <b>' + esc(c1.titel) + '</b>!</div>' : '') +
+      (neueItems.length ? '<div>🎁 Neu im Setup: <b>' + esc(neueItems.join(', ')) + '</b></div>' : '') +
+      (diff < 0 ? '<div class="small muted">Ein paar Leute machen Pause. Mach die Rechnungen wieder grün, dann kommen sie zurück 💜</div>' : '') +
+      (diff === 0 ? '<div class="small muted">Alles grün gehalten, deine Community bleibt dir treu 💜 Neue Follower gibt es für neue grüne Rechnungen.</div>' : '') +
+      '</div>';
+    if (c1.neu.length) { state.kanal = Object.assign({}, state.kanal, { got: c1.got }); saveProfile(null, state.kanal); }
+    state.chat = Kanal.recapChat({
+      neuGruen: nowGreenAfter.map(k => Facts.shortText(k)), neueItems,
+      neuerTitel: c1.titel !== c0.titel && c1.followers > c0.followers ? c1.titel : null,
+      verloren, wocheTage: c1.wocheTage,
+      richtig: R.results.filter(r => r.correct).length, aufgaben: R.results.length
+    });
     state.round = null;
   }
 
@@ -372,6 +552,8 @@
   $('form-login').addEventListener('submit', e => { e.preventDefault(); login($('inp-code').value); });
   $('btn-logout').addEventListener('click', logout);
   $('btn-start').addEventListener('click', startRound);
+  $('btn-avatar').addEventListener('click', () => openAvatarEditor(false));
+  $('btn-setup').addEventListener('click', openSetup);
   $('btn-again').addEventListener('click', async () => { await refreshSettings(); renderHome(); startRound(); });
   $('btn-home').addEventListener('click', async () => { await refreshSettings(); renderHome(); show('home'); });
   $('btn-abort').addEventListener('click', abortRound);

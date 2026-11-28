@@ -21,9 +21,9 @@
 
   const STUFEN = [
     { n: 1, name: 'Kleines 1⋅1', beispiel: '7 ⋅ 3 = ?', op: 'm', gross: false },
-    { n: 2, name: 'Kleines 1⋅1 erkennen', beispiel: '21 : 7 = ?', op: 'd', gross: false },
+    { n: 2, name: 'Kleines 1⋅1 dividieren', beispiel: '21 : 7 = ?', op: 'd', gross: false },
     { n: 3, name: 'Grosses 1⋅1', beispiel: '17 ⋅ 8 = ?', op: 'm', gross: true },
-    { n: 4, name: 'Grosses 1⋅1 erkennen', beispiel: '136 : 17 = ?', op: 'd', gross: true }
+    { n: 4, name: 'Grosses 1⋅1 dividieren', beispiel: '136 : 17 = ?', op: 'd', gross: true }
   ];
 
   function withDefaults(s) {

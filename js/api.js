@@ -6,7 +6,7 @@
   // ------------------------------------------------------------------
   // Demo-Modus
   // ------------------------------------------------------------------
-  const DEMO_KEY = 'einmaleins-demo-v6';
+  const DEMO_KEY = 'einmaleins-demo-v7';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
   function uid() { return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
@@ -23,7 +23,10 @@
     names.forEach((n, i) => {
       const s = { id: uid(), class_id: classId, nickname: n, code: i === 0 ? 'DEMO01' : code(), created_at: new Date().toISOString(), last_active: null };
       db.students.push(s);
-      if (i === 0) return; // DEMO01 startet leer zum Ausprobieren
+      if (i === 0) return; // DEMO01 startet leer zum Ausprobieren (inkl. Avatar)
+      const A = Kanal.AVATAR_OPTIONEN, pick = arr => arr[Math.floor(Math.random() * arr.length)];
+      s.avatar = { haut: pick(A.haut), frisur: pick(A.frisur), haar: pick(A.haar), farbe: pick(A.farbe), brille: Math.random() < .3 };
+      s.kanal = {};
       const skill = 0.35 + Math.random() * 0.6;
       const days = Math.floor(Math.random() * 6);
       s.last_active = new Date(Date.now() - days * 864e5).toISOString();
@@ -69,7 +72,21 @@
       if (!s) return null;
       const cl = db.classes.find(x => x.id === s.class_id);
       s.last_active = new Date().toISOString(); save(db);
-      return { nickname: s.nickname, class_name: cl.name, settings: cl.settings };
+      return { nickname: s.nickname, class_name: cl.name, settings: cl.settings, avatar: s.avatar || null, kanal: s.kanal || {} };
+    },
+    async studentSessions(c) {
+      const db = load();
+      const s = db.students.find(x => x.code === String(c).trim().toUpperCase());
+      if (!s) return [];
+      return db.sessions.filter(x => x.student_id === s.id).map(x => ({ started_at: x.started_at, aufgaben: x.aufgaben }));
+    },
+    async studentSaveProfile(c, avatar, kanal) {
+      const db = load();
+      const s = db.students.find(x => x.code === String(c).trim().toUpperCase());
+      if (!s) return false;
+      if (avatar) s.avatar = avatar;
+      if (kanal) s.kanal = kanal;
+      save(db); return true;
     },
     async studentStats(c) {
       const db = load();
@@ -174,6 +191,8 @@
     async studentLogin(c) { return check(await client().rpc('student_login', { p_code: c })); },
     async studentStats(c) { return check(await client().rpc('student_stats', { p_code: c })) || []; },
     async studentSubmit(c, results) { return check(await client().rpc('student_submit', { p_code: c, p_results: results })); },
+    async studentSessions(c) { return check(await client().rpc('student_sessions', { p_code: c })) || []; },
+    async studentSaveProfile(c, avatar, kanal) { return check(await client().rpc('student_save_profile', { p_code: c, p_avatar: avatar || null, p_kanal: kanal || null })); },
 
     async getUser() { const { data } = await client().auth.getUser(); return data.user || null; },
     async signIn(email, password) { return check(await client().auth.signInWithPassword({ email, password })).user; },

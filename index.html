@@ -21,7 +21,7 @@
         <form id="form-login">
           <input id="inp-code" class="code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">
           <p id="login-error" class="error"></p>
-          <button class="big" style="width:100%">Los geht's</button>
+          <button class="big cta" style="width:100%">Los geht's</button>
         </form>
         <p id="demo-hint" class="muted small hidden" style="margin-top:1rem">Demo-Modus: Probiere den Code <b class="code">DEMO01</b>.</p>
       </div>
@@ -29,6 +29,8 @@
 
     <!-- Startseite -->
     <section id="view-home" class="hidden">
+     <div class="home-grid">
+      <div class="home-main">
       <div class="card">
         <h1 id="hello">Hallo!</h1>
         <p class="muted" id="class-name"></p>
@@ -38,9 +40,8 @@
           <select id="sel-reihe" style="width:auto"></select>
         </div>
         <div class="row" style="margin-top:1rem">
-          <button id="btn-start" class="big grow">Runde starten</button>
+          <button id="btn-start" class="big grow cta">Runde starten</button>
         </div>
-        <p class="muted small" style="margin-top:.75rem" id="rule-text"></p>
       </div>
 
       <div class="card">
@@ -55,7 +56,21 @@
           <span><i style="background:var(--red)"></i>zuletzt falsch</span>
           <span><i style="background:var(--none)"></i>noch nicht geübt</span>
         </div>
+        <details class="explain">
+          <summary>Wieso diese Farben?</summary>
+          <div class="explain-body" id="explain-body"></div>
+        </details>
       </div>
+      </div>
+      <aside class="home-side">
+        <div id="kanal-phone"></div>
+        <div class="kanal-buttons">
+          <button id="btn-setup" class="secondary">🎛️ Mein Setup</button>
+          <button id="btn-avatar" class="secondary">🧑‍🎤 Avatar</button>
+        </div>
+        <p class="kanal-week small" id="kanal-week"></p>
+      </aside>
+     </div>
     </section>
 
     <!-- Training -->
@@ -88,11 +103,12 @@
           <div class="stat"><b id="res-slow">0</b><span>richtig, aber langsam</span></div>
           <div class="stat"><b id="res-wrong">0</b><span>falsch</span></div>
         </div>
+        <div class="recap" id="recap"></div>
         <p id="res-new"></p>
         <div id="res-practice"></div>
         <p id="res-error" class="error"></p>
         <div class="row" style="margin-top:1rem">
-          <button id="btn-again" class="big grow">Noch eine Runde</button>
+          <button id="btn-again" class="big grow cta">Noch eine Runde</button>
           <button id="btn-home" class="secondary big">Übersicht</button>
         </div>
       </div>
@@ -103,6 +119,7 @@
   <script src="js/config.js"></script>
   <script src="js/facts.js"></script>
   <script src="js/heatmap.js"></script>
+  <script src="js/kanal.js"></script>
   <script src="js/api.js"></script>
   <script src="js/schueler.js"></script>
 </body>
