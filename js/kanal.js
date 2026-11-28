@@ -510,7 +510,7 @@
       v: 2, led: k.led, verdient: k.verdient || 0, ausgegeben: k.ausgegeben || 0,
       reihen: Object.assign({}, k.reihen || {}), kaeufe: (k.kaeufe || []).slice(),
       auswahl: Object.assign({}, k.auswahl || {}), bonusWochen: (k.bonusWochen || []).slice(),
-      bonusTitel: (k.bonusTitel || []).slice()
+      bonusTitel: (k.bonusTitel || []).slice(), farben: Object.assign({}, k.farben || {})
     };
   }
 
@@ -543,6 +543,7 @@
       const lv = anzeige(k, u.id);
       out[u.id] = lv ? u.stufen[lv - 1].v : null;
     }
+    out.farben = Object.assign({}, k.farben || {});
     return out;
   }
 
@@ -669,6 +670,20 @@
     k.ausgegeben += preis;
     k.auswahl[id] = lv;
     return k;
+  }
+
+  // Farbe für ein Layout-Upgrade wählen (gratis); 'bunt' = Standard
+  const LAYOUT_FARBEN = ['bunt', '#8b6cff', '#ff6cb5', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#22d3ee', '#e9e6e0'];
+  function farbeWaehlen(kanalRaw, id, farbe) {
+    const k = normKanal(kanalRaw);
+    if (farbe === 'bunt') delete k.farben[id]; else k.farben[id] = farbe;
+    return k;
+  }
+  // Welche Layout-Upgrades eine Farbwahl haben
+  function hatFarbe(id, v) {
+    if (id === 'tasten' || id === 'hintergrund') return true;
+    if (id === 'zeitbalken') return v === 'laser';
+    return false;
   }
 
   // Eine bereits gekaufte Stufe anzeigen (0 = ausgeschaltet)
@@ -807,11 +822,11 @@
           '<div class="ph-status"><span>9:41</span><span class="ph-notch"></span><span>📶 🔋</span></div>' +
           '<div class="ph-head">' +
             '<div class="ph-avatar">' + (data.avatar ? avatarHead(data.avatar) : esc(name.slice(4, 5) || 'M')) + '</div>' +
-            '<div class="ph-who"><b>@' + esc(name) + '</b><span>' + fmtFollower(data.followers || 0) + ' Follower</span></div>' +
+            '<div class="ph-who"><b>@' + esc(name) + '</b><span>' + (data.hideFollowers ? esc(r.titel) : fmtFollower(data.followers || 0) + ' Follower') + '</span></div>' +
             (data.live ? '<span class="ph-live">LIVE</span>' : '<span class="ph-off">OFFLINE</span>') +
-            '<span class="ph-viewers">👁 ' + fmtFollower(data.viewers || 0) + '</span>' +
+            (data.hideFollowers ? '' : '<span class="ph-viewers">👁 ' + fmtFollower(data.viewers || 0) + '</span>') +
           '</div>' +
-          '<div class="ph-title">' + esc(r.titel) + '</div>' +
+          (data.hideFollowers ? '' : '<div class="ph-title">' + esc(r.titel) + '</div>') +
           (data.banner ? '<div class="ph-banner">' + esc(data.banner) + '</div>' : '') +
           '<div class="ph-hearts" aria-hidden="true">' + (data.live ? '<span>💜</span><span>❤️</span><span>🔥</span><span>💜</span>' : '') + '</div>' +
           '<div class="ph-chat">' + chat.map(m =>
@@ -846,5 +861,5 @@
     while (chat.children.length > 3) chat.removeChild(chat.firstChild);
   }
 
-  window.Kanal = { eventChat, UPGRADES, UPG, kosten, neueIds, normKanal, besitz, anzeige, sceneIds, layout, kaufen, waehlen, avatarHead, itemIcon, compute, recapChat, startChat, randomPositiv, pushChat, avatarPreview, tone, RUHM, AVATAR_OPTIONEN, AVATAR_NAMEN, DEFAULT_AVATAR, ruhm, fmtFollower, kanalName, avatarSvg, scene, phone };
+  window.Kanal = { LAYOUT_FARBEN, farbeWaehlen, hatFarbe, eventChat, UPGRADES, UPG, kosten, neueIds, normKanal, besitz, anzeige, sceneIds, layout, kaufen, waehlen, avatarHead, itemIcon, compute, recapChat, startChat, randomPositiv, pushChat, avatarPreview, tone, RUHM, AVATAR_OPTIONEN, AVATAR_NAMEN, DEFAULT_AVATAR, ruhm, fmtFollower, kanalName, avatarSvg, scene, phone };
 })();

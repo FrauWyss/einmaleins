@@ -298,6 +298,171 @@
     bg.addEventListener('click', e => { if (e.target === bg) close(); });
   }
 
+  // ---------------- Stream-Wand (alle Kanäle, zum Projizieren) ----------------
+  function openWand() {
+    if (!state.cls) return;
+    const W = { timer: null, chatTimer: null, prev: {}, hide: false, tiles: {} };
+    const wrap = document.createElement('div');
+    wrap.className = 'wand';
+    wrap.innerHTML =
+      '<div class="wand-top">' +
+        '<div class="wand-title"><span class="logo">1⋅1</span><b>' + esc(state.cls.name) + ' ist live</b><span class="wand-live" id="w-live"></span></div>' +
+        '<div class="wand-ctrl">' +
+          '<button id="w-music" class="secondary">🎵 Musik</button>' +
+          '<input type="range" id="w-vol" min="0" max="1" step="0.05" value="0.5" title="Lautstärke">' +
+          '<label class="btn secondary wand-file">🎧 Eigene Musik<input type="file" id="w-file" accept="audio/*" hidden></label>' +
+          '<label class="wand-check"><input type="checkbox" id="w-fol" checked> Follower zeigen</label>' +
+          '<button id="w-full" class="secondary">⛶ Vollbild</button>' +
+          '<button id="w-close" class="ghost">✕ Schliessen</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="wand-grid" id="w-grid"></div>' +
+      '<div class="wand-toasts" id="w-toasts"></div>';
+    document.body.appendChild(wrap);
+    document.body.classList.add('wand-open');
+    const $w = id => wrap.querySelector('#' + id);
+
+    const set = () => state.cls.settings;
+    const kanalOf = st => {
+      const mine = state.byStudent[st.id] || {};
+      const sess = state.sessions.filter(x => x.student_id === st.id);
+      return Kanal.compute(set(), mine, sess, st.kanal || {});
+    };
+    const istLive = st => st.last_active && (Date.now() - new Date(st.last_active)) < 5 * 60 * 1000;
+
+    // Grösse so wählen, dass alle Handys auf den Bildschirm passen
+    function fit() {
+      const n = Math.max(1, state.students.length);
+      const top = $w('w-grid').getBoundingClientRect().top;
+      const Wd = window.innerWidth - 32, Hd = window.innerHeight - top - 16, gap = 14, ratio = 300 / 617;
+      // kleinste Spaltenzahl mit (fast) maximaler Grösse: ergibt ausgeglichene Reihen (z. B. 4 + 4 statt 7 + 1)
+      let best = 60, cols = n;
+      for (let c = 1; c <= n; c++) {
+        const r = Math.ceil(n / c);
+        const w = Math.min((Wd - gap * (c - 1)) / c, ((Hd - gap * (r - 1)) / r) * ratio);
+        if (w > best * 1.02) { best = w; cols = c; }
+      }
+      wrap.style.setProperty('--cols', cols);
+      wrap.style.setProperty('--tw', Math.floor(best) + 'px');
+      wrap.style.setProperty('--ts', (best / 300).toFixed(4));
+    }
+
+    function tileHtml(st) {
+      return '<div class="wand-tile" data-id="' + st.id + '"><div class="wand-phone"></div></div>';
+    }
+
+    function renderTile(st, c) {
+      const el = wrap.querySelector('.wand-tile[data-id="' + st.id + '"] .wand-phone');
+      if (!el) return;
+      const chat = (W.tiles[st.id] && W.tiles[st.id].chat) || Kanal.startChat(c).slice(-2);
+      W.tiles[st.id] = { chat };
+      Kanal.phone(el, {
+        nickname: st.nickname, followers: c.followers, viewers: c.viewers, live: istLive(st) || c.live,
+        owned: c.owned, warn: c.warn, led: (st.kanal || {}).led, avatar: st.avatar || Kanal.DEFAULT_AVATAR,
+        chat, hideFollowers: W.hide
+      });
+      el.parentElement.classList.toggle('jetzt-live', istLive(st));
+    }
+
+    function toast(text) {
+      const t = document.createElement('div');
+      t.className = 'wand-toast';
+      t.textContent = text;
+      $w('w-toasts').appendChild(t);
+      setTimeout(() => t.remove(), 6000);
+      while ($w('w-toasts').children.length > 4) $w('w-toasts').removeChild($w('w-toasts').firstChild);
+    }
+
+    function signatur(st, c) {
+      const k = Kanal.normKanal(st.kanal);
+      const gruen = Facts.allFacts(set()).filter(f => Facts.status((state.byStudent[st.id] || {})[f], set().ziel) === 'green').length;
+      return { kaeufe: k.kaeufe.length, last: k.kaeufe.length ? k.kaeufe[k.kaeufe.length - 1].u : null, titel: c.titel, gruen,
+        look: JSON.stringify([st.avatar, k.auswahl, k.led, [...c.owned], [...c.warn], istLive(st), W.hide]) };
+    }
+
+    function renderAll(first) {
+      const studs = state.students.slice().sort((a, b) => a.nickname.localeCompare(b.nickname));
+      if (first || wrap.querySelectorAll('.wand-tile').length !== studs.length) {
+        $w('w-grid').innerHTML = studs.map(tileHtml).join('');
+        fit();
+      }
+      let live = 0;
+      for (const st of studs) {
+        const c = kanalOf(st);
+        const sig = signatur(st, c);
+        const p = W.prev[st.id];
+        if (istLive(st)) live++;
+        if (p && !first) {
+          const name = Kanal.kanalName(st.nickname);
+          const jubel = [];
+          if (sig.kaeufe > p.kaeufe && sig.last) {
+            const u = Kanal.UPG[sig.last];
+            const lv = Kanal.besitz(Kanal.normKanal(st.kanal), sig.last);
+            const was = u && u.stufen[lv - 1] ? u.stufen[lv - 1].name : 'ein Upgrade';
+            toast('🛒 @' + name + ' hat «' + was + '» geholt!');
+            jubel.push('neues Upgrade: ' + was + ' 🔥');
+          }
+          if (sig.titel !== p.titel && c.followers > 0) { toast('🎉 @' + name + ' ist jetzt ' + sig.titel + '!'); jubel.push('omg ' + sig.titel + '!! 🎉'); }
+          if (sig.gruen > p.gruen) { toast('🔥 @' + name + ': +' + (sig.gruen - p.gruen) + ' grüne Rechnungen'); jubel.push('+' + (sig.gruen - p.gruen) + ' grün! W 👑'); }
+          if (jubel.length) {
+            W.tiles[st.id] = W.tiles[st.id] || {};
+            W.tiles[st.id].chat = ((W.tiles[st.id].chat) || []).concat(jubel.map(t => ({ user: 'klasse_' + state.cls.name.toLowerCase().replace(/[^a-z0-9]/g, ''), color: '#fcd34d', text: t }))).slice(-3);
+          }
+        }
+        if (!p || p.look !== sig.look || p.kaeufe !== sig.kaeufe || p.titel !== sig.titel || p.gruen !== sig.gruen) renderTile(st, c);
+        W.prev[st.id] = sig;
+      }
+      $w('w-live').textContent = live ? '🔴 ' + live + ' gerade live' : '';
+    }
+
+    async function refresh() {
+      try { await loadClassData(); renderAll(false); } catch (e) { /* nächster Versuch */ }
+    }
+
+    renderAll(true);
+    W.timer = setInterval(refresh, 20000);
+    // ab und zu eine aufmunternde Nachricht in einem zufälligen Handy
+    W.chatTimer = setInterval(() => {
+      const tiles = wrap.querySelectorAll('.wand-tile');
+      if (!tiles.length) return;
+      const t = tiles[Math.floor(Math.random() * tiles.length)];
+      const m = Kanal.randomPositiv();
+      const id = t.dataset.id;
+      if (W.tiles[id]) W.tiles[id].chat = (W.tiles[id].chat || []).concat(m).slice(-3);
+      Kanal.pushChat(t.querySelector('.wand-phone'), m);
+    }, 2500);
+    const onResize = () => fit();
+    window.addEventListener('resize', onResize);
+
+    // Steuerung
+    $w('w-music').addEventListener('click', () => {
+      if (Musik.laeuft) { Musik.stop(); $w('w-music').textContent = '🎵 Musik'; }
+      else { Musik.start(null); Musik.lautstaerke(+$w('w-vol').value); $w('w-music').textContent = '⏸ Musik stoppen'; }
+    });
+    $w('w-vol').addEventListener('input', e => Musik.lautstaerke(+e.target.value));
+    $w('w-file').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      Musik.start(f); Musik.lautstaerke(+$w('w-vol').value);
+      $w('w-music').textContent = '⏸ Musik stoppen';
+    });
+    $w('w-fol').addEventListener('change', e => { W.hide = !e.target.checked; renderAll(false); });
+    $w('w-full').addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+      setTimeout(fit, 300);
+    });
+    $w('w-close').addEventListener('click', () => {
+      clearInterval(W.timer); clearInterval(W.chatTimer);
+      window.removeEventListener('resize', onResize);
+      Musik.stop();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      document.body.classList.remove('wand-open');
+      wrap.remove();
+    });
+  }
+  $('btn-wand').addEventListener('click', openWand);
+
   // ---------------- Schüler:innen ----------------
   function renderStudents() {
     let html = '<tr><th>Name</th><th>Code</th><th>zuletzt aktiv</th><th></th></tr>';

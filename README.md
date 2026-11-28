@@ -38,6 +38,13 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 - **Warnung:** Wackelt in einer Reihe, die einen Punkt gebracht hat, eine Rechnung, **blinkt das zuletzt gekaufte Upgrade rot**.
 - **Verlust:** Wird in derselben Reihe eine **zweite** Rechnung gelb, oder wurde eine Rechnung **mehr als 3-mal falsch** gelöst, seit sie grün ist, geht das **zuletzt gekaufte Upgrade eine Stufe zurück**. Ist die Reihe wieder komplett grün, gibt es wieder 1 ⭐.
 - Offline-Üben zählt für nichts davon (keine Punkte, keine Verluste).
+- Bei Tasten, Hintergrund und Laser-Zeitbalken können die Schüler:innen die **Farbe gratis wählen**, sobald sie das Upgrade haben.
+
+### 📺 Stream-Wand (Lehrperson)
+- Auf der Lehrpersonen-Seite öffnet **«📺 Stream-Wand»** eine Vollbild-Ansicht mit den Handys aller Schüler:innen (alphabetisch, keine Rangliste), zum Projizieren.
+- Aktualisiert sich alle 20 Sekunden. Wer gerade übt, leuchtet rot («jetzt live»). Neue Upgrades, Titel und grüne Rechnungen werden eingeblendet.
+- **Musik:** eingebaute Ambient-Musik (im Browser erzeugt) oder eine eigene Musikdatei vom Computer, mit Lautstärkeregler.
+- Schalter **«Follower zeigen»**, um die Zahlen bei Bedarf auszublenden.
 - Die Lehrperson sieht pro Person Follower, Titel, Punkte und welche Reihen wackeln.
 
 ## So funktioniert das Automatisieren

@@ -320,9 +320,21 @@
               html += '<span class="step locked">🔒 ' + esc(st.name) + ' <span>⭐ ' + Kanal.kosten(u, lv) + '</span></span>';
             }
           });
-          html += '</div></div></div>';
+          html += '</div>';
+          // Farbwahl (gratis) für Layout-Upgrades
+          if (u.bereich === 'layout' && show && Kanal.hatFarbe(u.id, u.stufen[show - 1].v)) {
+            const akt = (k.farben || {})[u.id] || 'bunt';
+            html += '<div class="farbwahl"><span class="muted small">Farbe:</span>' + Kanal.LAYOUT_FARBEN.map(col =>
+              '<button class="swatch sm' + (akt === col ? ' on' : '') + (col === 'bunt' ? ' bunt' : '') + '" data-farbe="' + u.id + '" data-v="' + col + '"' +
+              (col === 'bunt' ? ' title="bunt"' : ' style="background:' + col + '"') + '></button>').join('') + '</div>';
+          }
+          html += '</div></div>';
         }
         bg.querySelector('#shop').innerHTML = html;
+        bg.querySelectorAll('[data-farbe]').forEach(b => b.addEventListener('click', () => {
+          state.kanal = Kanal.farbeWaehlen(state.kanal, b.dataset.farbe, b.dataset.v);
+          draw(); saveProfile(null, state.kanal);
+        }));
         bg.querySelector('#shop-close').addEventListener('click', close);
         bg.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; draw(); }));
         bg.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', async () => {
@@ -372,6 +384,11 @@
     card.dataset.tasten = L.tasten || '';
     card.dataset.zeit = L.zeitbalken || '';
     document.body.dataset.hg = L.hintergrund || '';
+    const F = L.farben || {};
+    const setF = (el, attr, v, prop) => { if (v) { el.dataset[attr] = '1'; el.style.setProperty(prop, v); } else { delete el.dataset[attr]; el.style.removeProperty(prop); } };
+    setF(card, 'tfarbe', F.tasten, '--tc');
+    setF(card, 'zfarbe', F.zeitbalken, '--zc');
+    setF(document.body, 'hfarbe', F.hintergrund, '--hc');
     state.treffer = L.treffer || null;
     const fc = $('facecam');
     fc.classList.toggle('hidden', !L.facecam);
