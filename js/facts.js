@@ -19,7 +19,7 @@
 (function () {
   const DEFAULT_ZUSATZ = {
     quadrat: 1, wurzel: 1, neg_plus: 2, neg_mal: 2, zehner: 3, bdp: 3, prozent: 4,
-    prim: 2, teiler: 3, laenge: 3, gewicht: 3, hohl: 3, zeit: 4
+    prim: 2, teiler: 3, laenge: 3, gewicht: 3, hohl: 3, zeit: 4, flaeche: 4, volumen: 4
   };
 
   const DEFAULT_SETTINGS = {
@@ -34,6 +34,7 @@
     abzug_einer: 1,        // Faktor 1 (1 ⋅ 7, 7 : 1, 7 : 7): so viele Sekunden weniger, ohne Zuschläge
     zusatz: DEFAULT_ZUSATZ, // Denkzeit pro Bereich (ausser 1⋅1), in Sekunden
     ziel: 3,
+    ziel_streng: 5,       // für Aufgabentypen mit neuen Zahlen und Ja/Nein-Fragen (Raten!)
     aufgaben_pro_runde: 20
   };
 
@@ -50,10 +51,6 @@
   ];
 
   // ---------------- Hilfsfunktionen ----------------
-  function rng(seed) {
-    let s = seed;
-    return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
-  }
   const enc = x => (x < 0 ? 'n' : '') + String(Math.abs(x));
   const dec = t => (t[0] === 'n' ? -Number(t.slice(1)) : Number(t));
   const rund = x => Math.round(x * 1e6) / 1e6;
@@ -70,46 +67,91 @@
   const M = (x, y) => x + ' ⋅ ' + y;
 
   // ---------------- Feste Aufgabenlisten ----------------
-  function einmalig(gen, n) {
-    const seen = new Set(), out = [];
-    let guard = 0;
-    while (out.length < n && guard++ < 2000) {
-      const k = gen();
-      if (k && !seen.has(k)) { seen.add(k); out.push(k); }
-    }
-    return out;
-  }
+  // ---------------- Aufgabentypen (Rechenwege) ----------------
+  // Bei Rechenwegen sind die Zahlen jedes Mal neu. Grün wird nicht eine einzelne Rechnung,
+  // sondern der Aufgabentyp (z. B. «minus eine negative Zahl»), wenn er oft genug hintereinander
+  // richtig und schnell gelöst wurde. Schlüssel: Präfix + «-t…», z. B. np-t5, tb-t3, ul-t-km-m.
+  // gen() liefert eine konkrete Rechnung im normalen Schlüssel-Format (z. B. nm-6-n2).
+  const I = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const W = arr => arr[Math.floor(Math.random() * arr.length)];
+  const TYP = {};
+  function typ(key, name, kurz, gen) { TYP[key] = { key, name, kurz, gen }; return key; }
+  const gruppe = (id, name, kurz, keys) => ({ id, name, kurz, facts: keys });
+  function nochmal(gen) { for (let i = 0; i < 100; i++) { const k = gen(); if (k) return k; } return gen(); }
 
-  const NEG_PLUS = (function () {
-    const r = rng(11), I = (a, b) => a + Math.floor(r() * (b - a + 1));
-    const nz = (a, b) => { let x = 0; while (!x) x = I(a, b); return x; };
-    return [
-      { id: '1', name: 'Negativ plus positiv (−7 + 3)', kurz: 'die Rechnungen wie −7 + 3', facts: einmalig(() => 'np-' + enc(-I(1, 12)) + '-' + enc(I(1, 12)), 10) },
-      { id: '2', name: 'Plus eine negative Zahl (4 + (−9))', kurz: 'die Rechnungen wie 4 + (−9)', facts: einmalig(() => 'np-' + enc(nz(-12, 12)) + '-' + enc(-I(1, 12)), 10) },
-      { id: '3', name: 'Minus (3 − 8)', kurz: 'die Rechnungen wie 3 − 8', facts: einmalig(() => { const a = nz(-9, 9), b = I(2, 12); return a - b < 0 ? 'nm-' + enc(a) + '-' + enc(b) : null; }, 10) },
-      { id: '4', name: 'Minus eine negative Zahl (6 − (−2))', kurz: 'die Rechnungen wie 6 − (−2)', facts: einmalig(() => 'nm-' + enc(nz(-12, 12)) + '-' + enc(-I(1, 12)), 10) }
-    ];
-  })();
+  const NEG_PLUS = [
+    gruppe('a', 'Plus mit negativen Zahlen', 'die Plus-Rechnungen mit negativen Zahlen', [
+      typ('np-t1', 'Negativ plus positiv', '−7 + 3', () => 'np-' + enc(-I(1, 15)) + '-' + enc(I(1, 15))),
+      typ('np-t2', 'Plus eine negative Zahl', '4 + (−9)', () => 'np-' + enc(I(1, 15)) + '-' + enc(-I(1, 15))),
+      typ('np-t3', 'Negativ plus negativ', '−5 + (−6)', () => 'np-' + enc(-I(1, 15)) + '-' + enc(-I(1, 15)))]),
+    gruppe('b', 'Minus mit negativen Zahlen', 'die Minus-Rechnungen mit negativen Zahlen', [
+      typ('np-t4', 'Minus mit negativem Ergebnis', '3 − 8', () => nochmal(() => { const a = I(1, 12), b = I(2, 15); return a < b ? 'nm-' + a + '-' + b : null; })),
+      typ('np-t5', 'Minus eine negative Zahl', '6 − (−2)', () => 'nm-' + enc(I(1, 15)) + '-' + enc(-I(1, 15))),
+      typ('np-t6', 'Negativ minus …', '−4 − 5, −4 − (−7)', () => 'nm-' + enc(-I(1, 15)) + '-' + enc(W([1, -1]) * I(1, 15)))])
+  ];
 
   const NEG_MAL = (function () {
-    const r = rng(23), I = (a, b) => a + Math.floor(r() * (b - a + 1));
-    const sg = [[-1, 1], [1, -1], [-1, -1]];
-    let i = 0;
-    const mal = einmalig(() => { const s = sg[i++ % 3]; return 'nx-' + enc(s[0] * I(2, 9)) + '-' + enc(s[1] * I(2, 9)); }, 12);
-    i = 0;
-    const div = einmalig(() => { const s = sg[i++ % 3], x = I(2, 9), y = I(2, 9); return 'nq-' + enc(s[0] * x * y) + '-' + enc(s[1] * y); }, 12);
+    const m = (sa, sb) => () => { const x = I(2, 10), y = I(2, 10); return 'nx-' + enc(sa * x) + '-' + enc(sb * y); };
+    const d = (sa, sb) => () => { const x = I(2, 10), y = I(2, 10); return 'nq-' + enc(sa * x * y) + '-' + enc(sb * y); };
     return [
-      { id: '1', name: 'Mal (−7 ⋅ 8)', kurz: 'die Rechnungen wie −7 ⋅ 8', facts: mal },
-      { id: '2', name: 'Geteilt (−56 : 8)', kurz: 'die Rechnungen wie −56 : 8', facts: div }
+      gruppe('a', 'Mal mit negativen Zahlen', 'die Mal-Rechnungen mit negativen Zahlen', [
+        typ('nx-t1', 'Negativ mal positiv', '−7 ⋅ 8', m(-1, 1)), typ('nx-t2', 'Positiv mal negativ', '7 ⋅ (−8)', m(1, -1)), typ('nx-t3', 'Negativ mal negativ', '−7 ⋅ (−8)', m(-1, -1))]),
+      gruppe('b', 'Geteilt mit negativen Zahlen', 'die Geteilt-Rechnungen mit negativen Zahlen', [
+        typ('nx-t4', 'Negativ durch positiv', '−56 : 8', d(-1, 1)), typ('nx-t5', 'Positiv durch negativ', '56 : (−8)', d(1, -1)), typ('nx-t6', 'Negativ durch negativ', '−56 : (−8)', d(-1, -1))])
     ];
   })();
 
-  const ZEHNER = [
-    { id: '1', name: 'Mal 10, 100, 1000', kurz: 'die Mal-Rechnungen mit 10, 100, 1000',
-      facts: [[7, 100], [45, 10], [3.7, 100], [0.8, 10], [12, 1000], [2.5, 100], [0.06, 100], [1.25, 1000], [30, 100], [0.4, 1000], [6.3, 10], [0.75, 100]].map(x => 'zm-' + x[0] + '-' + x[1]) },
-    { id: '2', name: 'Durch 10, 100, 1000', kurz: 'die Geteilt-Rechnungen mit 10, 100, 1000',
-      facts: [[450, 10], [7, 10], [36, 100], [2500, 1000], [8, 100], [125, 1000], [60, 100], [3.2, 10], [900, 1000], [75, 10], [4, 100], [580, 100]].map(x => 'zd-' + x[0] + '-' + x[1]) }
-  ];
+  const ZEHNER = (function () {
+    const zahl = () => W([() => I(1, 99), () => I(100, 999), () => I(1, 99) / 10, () => I(101, 999) / 10, () => I(101, 999) / 100, () => I(1, 9) / 100])();
+    const mal = p => () => 'zm-' + rund(zahl()) + '-' + p;
+    const durch = p => () => 'zd-' + rund(p === 1000 ? I(1, 9999) : W([() => I(1, 999), () => I(11, 999) / 10])()) + '-' + p;
+    return [
+      gruppe('a', 'Mal 10, 100, 1000', 'die Mal-Rechnungen mit 10, 100, 1000', [
+        typ('zm-t1', 'Mal 10', '3,7 ⋅ 10', mal(10)), typ('zm-t2', 'Mal 100', '3,7 ⋅ 100', mal(100)), typ('zm-t3', 'Mal 1000', '3,7 ⋅ 1000', mal(1000))]),
+      gruppe('b', 'Durch 10, 100, 1000', 'die Geteilt-Rechnungen mit 10, 100, 1000', [
+        typ('zm-t4', 'Durch 10', '45 : 10', durch(10)), typ('zm-t5', 'Durch 100', '45 : 100', durch(100)), typ('zm-t6', 'Durch 1000', '45 : 1000', durch(1000))])
+    ];
+  })();
+
+  const PROZENT = (function () {
+    const von = (ps, gen) => () => 'pv-' + W(ps) + '-' + gen();
+    return [
+      gruppe('a', '10 %, 50 % und 1 %', 'die Rechnungen mit 10 %, 50 % und 1 %', [
+        typ('pv-t1', '10 %', '10 % von 80', von([10], () => 10 * I(2, 99))),
+        typ('pv-t2', '50 %', '50 % von 46', von([50], () => 2 * I(2, 99))),
+        typ('pv-t3', '1 %', '1 % von 300', von([1], () => 100 * I(1, 50)))]),
+      gruppe('b', '25 %, 20 % und 5 %', 'die Rechnungen mit 25 %, 20 % und 5 %', [
+        typ('pv-t4', '25 %', '25 % von 60', von([25], () => 4 * I(2, 50))),
+        typ('pv-t5', '20 %', '20 % von 35', von([20], () => 5 * I(2, 40))),
+        typ('pv-t6', '5 %', '5 % von 80', von([5], () => 20 * I(1, 30)))]),
+      gruppe('c', '75 %, 30 % … und über 100 %', 'die schwierigeren Prozente', [
+        typ('pv-t7', '75 %', '75 % von 40', von([75], () => 4 * I(2, 30))),
+        typ('pv-t8', '30 %, 40 %, 60 % …', '30 % von 50', von([30, 40, 60, 70, 80, 90], () => 10 * I(2, 30))),
+        typ('pv-t9', '150 % und 200 %', '150 % von 40', von([150, 200], () => 2 * I(2, 50)))]),
+      gruppe('d', 'Wie viel Prozent?', 'die Prozentsätze', [
+        typ('pv-t10', 'Wie viel Prozent?', '12 von 48', () => {
+          const p = W([5, 10, 20, 25, 40, 50, 60, 75, 80]), base = 100 / ggt(p, 100), g = base * I(1, Math.max(1, Math.floor(200 / base)));
+          return 'ps-' + (g * p / 100) + '-' + g;
+        })])
+    ];
+  })();
+
+  const TEILER = (function () {
+    const t = d => typ('tb-t' + d, 'Durch ' + d + ' teilbar?', 'durch ' + d, () => {
+      let n = I(100, 999);
+      if (Math.random() < 0.5) { n -= n % d; if (n < 100) n += d; }
+      else {
+        if ((d === 9 || d === 6 || d === 4) && Math.random() < 0.6) { const h = d === 4 ? 2 : 3; n -= n % h; }
+        while (n % d === 0) n += (d === 9 ? 3 : d === 4 || d === 6 ? 2 : 1);
+      }
+      return 'tb-' + d + '-' + n;
+    });
+    return [
+      gruppe('a', 'Durch 2, 5 und 10', 'die Teiler 2, 5 und 10', [t(2), t(5), t(10)]),
+      gruppe('b', 'Durch 3 und 9', 'die Teiler 3 und 9', [t(3), t(9)]),
+      gruppe('c', 'Durch 4 und 6', 'die Teiler 4 und 6', [t(4), t(6)])
+    ];
+  })();
 
   const BDP = [
     { id: '1', name: 'Bruch in Prozent (3/4 = 75 %)', kurz: 'die Brüche in Prozent',
@@ -120,17 +162,6 @@
       facts: [50, 25, 75, 20, 10, 5, 1, 40, 80, 12, 30, 150].map(x => 'pd-' + x) },
     { id: '4', name: 'Bruch in Dezimalzahl (3/4 = 0,75)', kurz: 'die Brüche als Dezimalzahl',
       facts: ['1_2', '1_4', '3_4', '1_5', '2_5', '4_5', '1_10', '7_10', '1_8', '3_8', '1_20', '3_20'].map(x => 'bd-' + x) }
-  ];
-
-  const PROZENT = [
-    { id: '1', name: '10 %, 50 % und 1 %', kurz: 'die Rechnungen mit 10 %, 50 % und 1 %',
-      facts: [[10, 80], [50, 46], [1, 300], [10, 250], [50, 90], [1, 700], [10, 35], [50, 18], [1, 2500], [10, 1200]].map(x => 'pv-' + x[0] + '-' + x[1]) },
-    { id: '2', name: '25 %, 20 % und 5 %', kurz: 'die Rechnungen mit 25 %, 20 % und 5 %',
-      facts: [[25, 60], [20, 35], [5, 80], [25, 200], [20, 150], [5, 240], [25, 48], [20, 45], [5, 60], [25, 36]].map(x => 'pv-' + x[0] + '-' + x[1]) },
-    { id: '3', name: '75 %, 30 %, 150 % …', kurz: 'die schwierigeren Prozente',
-      facts: [[75, 40], [30, 50], [40, 60], [75, 120], [30, 90], [60, 50], [15, 80], [200, 7], [90, 30], [150, 40]].map(x => 'pv-' + x[0] + '-' + x[1]) },
-    { id: '4', name: 'Wie viel Prozent? (12 von 48)', kurz: 'die Prozentsätze',
-      facts: [[12, 48], [15, 60], [9, 90], [30, 40], [7, 35], [45, 50], [6, 200], [18, 24], [24, 30], [33, 300]].map(x => 'ps-' + x[0] + '-' + x[1]) }
   ];
 
   const PRIM_ZAHLEN = (function () {
@@ -144,55 +175,37 @@
     { id: '3', name: '61 bis 100', kurz: 'die Primzahlen von 61 bis 100', facts: PRIM_ZAHLEN.filter(n => n > 60).map(n => 'pr-' + n) }
   ];
 
-  const TEILER = (function () {
-    const r = rng(37);
-    const gruppe = (id, name, kurz, divs) => {
-      const used = new Set(), facts = [];
-      for (let i = 0; facts.length < 12 && i < 200; i++) {
-        const t = divs[facts.length % divs.length];
-        const ja = Math.floor(facts.length / divs.length) % 2 === 0;
-        let n = 24 + Math.floor(r() * 700);
-        if (ja) n -= n % t;
-        else {
-          if ((t === 9 || t === 6 || t === 4) && r() < 0.6) { const h = t === 4 ? 2 : 3; n -= n % h; }
-          while (n % t === 0) n += (t === 9 ? 3 : t === 4 || t === 6 ? 2 : 1);
-        }
-        const k = 'tb-' + t + '-' + n;
-        if (!used.has(k)) { used.add(k); facts.push(k); }
-      }
-      return { id, name, kurz, facts };
-    };
-    return [
-      gruppe('1', 'Durch 2, 5 und 10', 'die Teiler 2, 5 und 10', [2, 5, 10]),
-      gruppe('2', 'Durch 3 und 9', 'die Teiler 3 und 9', [3, 9]),
-      gruppe('3', 'Durch 4 und 6', 'die Teiler 4 und 6', [4, 6])
-    ];
-  })();
-
   // Einheiten: Faktor zur kleinsten Einheit
   const EINHEITEN = {
     ul: { mm: 1, cm: 10, dm: 100, m: 1000, km: 1e6 },
     ug: { g: 1, kg: 1000, t: 1e6 },
     uh: { ml: 1, cl: 10, dl: 100, l: 1000 },
-    uz: { s: 1, min: 60, h: 3600, d: 86400 }
+    uz: { s: 1, min: 60, h: 3600, d: 86400 },
+    uf: { mm2: 1, cm2: 100, dm2: 1e4, m2: 1e6, a: 1e8, ha: 1e10, km2: 1e12 },
+    uv: { mm3: 1, cm3: 1e3, ml: 1e3, dm3: 1e6, l: 1e6, m3: 1e9 }
   };
-  const einheitName = (u, x) => (u === 'd' ? (x === 1 ? 'Tag' : 'Tage') : u);
-  const masseGruppen = (p, wort, klein, gross) => [
-    { id: '1', name: 'In die kleinere Einheit (' + klein[0][0].toString().replace('.', ',') + ' ' + einheitName(klein[0][1], klein[0][0]) + ' = ? ' + klein[0][2] + ')', kurz: 'die ' + wort + ' in kleinere Einheiten', facts: klein.map(x => p + '-' + x.join('-')) },
-    { id: '2', name: 'In die grössere Einheit (' + gross[0][0] + ' ' + gross[0][1] + ' = ? ' + einheitName(gross[0][2], 2) + ')', kurz: 'die ' + wort + ' in grössere Einheiten', facts: gross.map(x => p + '-' + x.join('-')) }
-  ];
-  const LAENGE = masseGruppen('ul', 'Längen',
-    [[3, 'm', 'cm'], [4.5, 'km', 'm'], [7, 'cm', 'mm'], [2.5, 'm', 'cm'], [6, 'dm', 'cm'], [0.8, 'm', 'cm'], [1.2, 'km', 'm'], [5, 'm', 'mm'], [0.3, 'km', 'm'], [3.5, 'dm', 'mm']],
-    [[350, 'cm', 'm'], [2000, 'm', 'km'], [80, 'mm', 'cm'], [45, 'cm', 'm'], [750, 'm', 'km'], [6, 'mm', 'cm'], [120, 'cm', 'm'], [30, 'cm', 'dm'], [2500, 'mm', 'm'], [5, 'dm', 'm']]);
-  const GEWICHT = masseGruppen('ug', 'Gewichte',
-    [[3, 'kg', 'g'], [2.5, 'kg', 'g'], [4, 't', 'kg'], [0.5, 'kg', 'g'], [1.2, 't', 'kg'], [0.25, 'kg', 'g'], [7, 't', 'kg'], [0.8, 'kg', 'g'], [1.5, 't', 'kg'], [0.1, 'kg', 'g']],
-    [[4000, 'g', 'kg'], [1500, 'g', 'kg'], [2000, 'kg', 't'], [250, 'g', 'kg'], [750, 'kg', 't'], [500, 'g', 'kg'], [3500, 'kg', 't'], [50, 'g', 'kg'], [1200, 'g', 'kg'], [100, 'kg', 't']]);
-  const HOHL = masseGruppen('uh', 'Hohlmasse',
-    [[2, 'l', 'dl'], [3, 'l', 'ml'], [5, 'dl', 'ml'], [1.5, 'l', 'dl'], [4, 'dl', 'cl'], [0.5, 'l', 'ml'], [2, 'cl', 'ml'], [0.7, 'l', 'cl'], [2.5, 'l', 'ml'], [3, 'l', 'cl']],
-    [[30, 'dl', 'l'], [500, 'ml', 'l'], [250, 'ml', 'dl'], [75, 'cl', 'l'], [5, 'dl', 'l'], [1500, 'ml', 'l'], [40, 'ml', 'cl'], [200, 'cl', 'l'], [8, 'dl', 'l'], [330, 'ml', 'dl']]);
-  const ZEIT = masseGruppen('uz', 'Zeiten',
-    [[3, 'h', 'min'], [2, 'min', 's'], [1.5, 'h', 'min'], [2, 'd', 'h'], [0.5, 'h', 'min'], [5, 'min', 's'], [0.25, 'h', 'min'], [1, 'd', 'h'], [1.5, 'min', 's'], [4, 'h', 'min']],
-    [[120, 'min', 'h'], [240, 's', 'min'], [90, 'min', 'h'], [72, 'h', 'd'], [30, 'min', 'h'], [180, 's', 'min'], [15, 'min', 'h'], [48, 'h', 'd'], [600, 's', 'min'], [45, 'min', 'h']]);
+  const einheitName = (u, x) => (u === 'd' ? (x === 1 ? 'Tag' : 'Tage') : u.replace(/2$/, '²').replace(/3$/, '³'));
+  // Masse: pro Einheiten-Paar ein Typ in jede Richtung, die Zahlen sind jedes Mal neu
+  function masseGruppen(p, wort, paare) {
+    const E = EINHEITEN[p];
+    const gx = () => (p === 'uz' ? W([() => I(1, 10), () => W([0.5, 1.5, 2.5, 0.25, 0.75])])()
+      : W([() => I(1, 20), () => I(1, 20), () => I(11, 99) / 10, () => I(1, 9) / 10, () => I(1, 99) / 100])());
+    const t = (von, nach) => typ(p + '-t-' + von + '-' + nach, einheitName(von, 2) + ' → ' + einheitName(nach, 2), einheitName(von, 2) + ' → ' + einheitName(nach, 2), () => {
+      const f = E[von] / E[nach];
+      const x = f >= 1 ? gx() : rund(gx() / f);
+      return p + '-' + rund(x) + '-' + von + '-' + nach;
+    });
+    return [
+      gruppe('a', 'In die kleinere Einheit', 'die ' + wort + ' in kleinere Einheiten', paare.map(x => t(x[0], x[1]))),
+      gruppe('b', 'In die grössere Einheit', 'die ' + wort + ' in grössere Einheiten', paare.map(x => t(x[1], x[0])))
+    ];
+  }
+  const LAENGE = masseGruppen('ul', 'Längen', [['km', 'm'], ['m', 'cm'], ['cm', 'mm'], ['m', 'dm']]);
+  const GEWICHT = masseGruppen('ug', 'Gewichte', [['t', 'kg'], ['kg', 'g']]);
+  const HOHL = masseGruppen('uh', 'Hohlmasse', [['l', 'dl'], ['l', 'ml'], ['dl', 'ml'], ['l', 'cl']]);
+  const ZEIT = masseGruppen('uz', 'Zeiten', [['h', 'min'], ['min', 's'], ['d', 'h']]);
+  const FLAECHE = masseGruppen('uf', 'Flächen', [['m2', 'dm2'], ['dm2', 'cm2'], ['cm2', 'mm2'], ['ha', 'a'], ['a', 'm2'], ['km2', 'ha']]);
+  const VOLUMEN = masseGruppen('uv', 'Volumen', [['m3', 'dm3'], ['dm3', 'cm3'], ['cm3', 'mm3'], ['dm3', 'l'], ['l', 'cm3'], ['m3', 'l']]);
 
   const range = (a, z) => Array.from({ length: z - a + 1 }, (_, i) => a + i);
   const POT = (p, a, z) => range(a, z).map(n => p + '-' + n);
@@ -228,7 +241,9 @@
     { id: 'laenge', kat: 'masse', name: 'Längen', beispiel: '4,5 km = ? m', tasten: 'extra', gruppen: fest(LAENGE) },
     { id: 'gewicht', kat: 'masse', name: 'Gewichte', beispiel: '250 g = ? kg', tasten: 'extra', gruppen: fest(GEWICHT) },
     { id: 'hohl', kat: 'masse', name: 'Hohlmasse', beispiel: '3 dl = ? ml', tasten: 'extra', gruppen: fest(HOHL) },
-    { id: 'zeit', kat: 'masse', name: 'Zeit', beispiel: '1,5 h = ? min', tasten: 'extra', gruppen: fest(ZEIT) }
+    { id: 'zeit', kat: 'masse', name: 'Zeit', beispiel: '1,5 h = ? min', tasten: 'extra', gruppen: fest(ZEIT) },
+    { id: 'flaeche', kat: 'masse', name: 'Flächen', beispiel: '3 m² = ? dm²', tasten: 'extra', gruppen: fest(FLAECHE) },
+    { id: 'volumen', kat: 'masse', name: 'Volumen', beispiel: '2 m³ = ? dm³', tasten: 'extra', gruppen: fest(VOLUMEN) }
   ];
   const B = {};
   BEREICHE.forEach(b => { B[b.id] = b; });
@@ -244,7 +259,7 @@
   const PREFIX = {
     qu: 'quadrat', wu: 'wurzel', np: 'neg_plus', nm: 'neg_plus', nx: 'neg_mal', nq: 'neg_mal', zm: 'zehner', zd: 'zehner',
     bp: 'bdp', bd: 'bdp', dp: 'bdp', pd: 'bdp', pv: 'prozent', ps: 'prozent', pr: 'prim', tb: 'teiler',
-    ul: 'laenge', ug: 'gewicht', uh: 'hohl', uz: 'zeit'
+    ul: 'laenge', ug: 'gewicht', uh: 'hohl', uz: 'zeit', uf: 'flaeche', uv: 'volumen'
   };
 
   function withDefaults(s) {
@@ -271,6 +286,13 @@
     return PREFIX[p] || null;
   }
   function bereich(id) { return B[id] || null; }
+  // Aufgabentyp mit jedes Mal neuen Zahlen?
+  function istTyp(k) { return !!TYP[k]; }
+  // So oft hintereinander richtig und schnell, bis grün
+  function zielFor(k, settings) {
+    const s = withDefaults(settings);
+    return (istTyp(k) || k.startsWith('pr-')) ? Math.max(s.ziel, +s.ziel_streng || 5) : s.ziel;
+  }
   function istEinmaleins(k) { const p = k[0]; return (p === 'm' || p === 'd') && k[1] === '-'; }
 
   // Gruppen eines Bereichs (beim 1⋅1 die Reihen aus den Einstellungen)
@@ -319,6 +341,11 @@
   // Ergebnis: { text, html, sub, einheit, eq, typ: 'zahl' | 'janein', answer, antwort }
   // eq = true: nach der Aufgabe steht ein «=», die Antwort folgt im Kästchen.
   function question(k, flip) {
+    if (TYP[k]) {
+      // neue konkrete Rechnung zum Aufgabentyp
+      const kk = TYP[k].gen();
+      return Object.assign({}, question(kk), { konkret: kk, label: label(kk), tipp: tipp(kk) });
+    }
     const t = k.split('-'), p = t[0];
     const zahl = (text, answer, o) => Object.assign({ text, typ: 'zahl', answer: rund(answer), antwort: fz(answer), eq: true }, o || {});
     if (p === 'm' || p === 'd') {
@@ -374,15 +401,17 @@
   function kleinsterTeiler(n) { for (let d = 2; d * d <= n; d++) if (n % d === 0) return d; return n; }
 
   function label(k, flip) {
+    if (TYP[k]) return TYP[k].name + (TYP[k].kurz === TYP[k].name || TYP[k].kurz.startsWith('durch') ? '' : ' (z. B. ' + TYP[k].kurz + ')');
     const q = question(k, flip);
     if (q.typ === 'janein') return q.satz;
     return q.text + ' = ' + q.antwort + (q.einheit ? ' ' + q.einheit : '');
   }
 
-  function shortText(k) { const q = question(k); return q.kurz || q.text; }
+  function shortText(k) { if (TYP[k]) return TYP[k].kurz; const q = question(k); return q.kurz || q.text; }
 
   // Kurzer Text für eine Kachel in der Übersicht
   function kachelText(k) {
+    if (TYP[k]) return TYP[k].name;
     const p = k.split('-')[0], q = question(k);
     if (p === 'tb') return k.split('-')[2] + ' : ' + k.split('-')[1];
     if (p === 'pd' || p === 'bd') return q.text + ' → 0,…';
@@ -437,6 +466,7 @@
   const STELLEN_TEXT = { 1: 'eine Stelle', 2: '2 Stellen', 3: '3 Stellen' };
 
   function tipp(k, flip) {
+    if (TYP[k]) return TYP[k].name + ', z. B. ' + TYP[k].kurz;
     if (istEinmaleins(k)) return tippEinmaleins(k, flip);
     const t = k.split('-'), p = t[0], q = question(k, flip);
     if (p === 'qu') {
@@ -512,9 +542,10 @@
     }
     if (EINHEITEN[p]) {
       const x = +t[1], von = t[2], nach = t[3], E = EINHEITEN[p];
-      if (E[von] > E[nach]) { const f = E[von] / E[nach]; return '1 ' + einheitName(von, 1) + ' = ' + f + ' ' + nach + ', also ' + fz(x) + ' ⋅ ' + f + ' = ' + q.antwort + ' ' + q.einheit; }
+      if (E[von] === E[nach]) return '1 ' + einheitName(von, 1) + ' = 1 ' + einheitName(nach, 1) + ', also ' + fz(x) + ' ' + einheitName(von, x) + ' = ' + q.antwort + ' ' + q.einheit;
+      if (E[von] > E[nach]) { const f = E[von] / E[nach]; return '1 ' + einheitName(von, 1) + ' = ' + f + ' ' + einheitName(nach, 2) + ', also ' + fz(x) + ' ⋅ ' + f + ' = ' + q.antwort + ' ' + q.einheit; }
       const f = E[nach] / E[von];
-      return f + ' ' + von + ' = 1 ' + einheitName(nach, 1) + ', also ' + fz(x) + ' : ' + f + ' = ' + q.antwort + ' ' + q.einheit;
+      return f + ' ' + einheitName(von, 2) + ' = 1 ' + einheitName(nach, 1) + ', also ' + fz(x) + ' : ' + f + ' = ' + q.antwort + ' ' + q.einheit;
     }
     return label(k, flip);
   }
@@ -581,9 +612,11 @@
   // 1⋅1: Lesezeit + Ziffern ⋅ Tippzeit (+ Zuschläge, − Abzug leichte Reihen), mindestens 1 Sek.
   // Mit Faktor 1 gibt es nichts zu rechnen: keine Zuschläge, dafür der Abzug für die 1er-Reihe.
   // Andere Bereiche: Lesezeit + Zeichen ⋅ Tippzeit + Denkzeit des Bereichs.
-  function zeitlimit(k, settings, flip) {
+  // q: die gestellte Aufgabe (bei Aufgabentypen nötig, sonst wird eine Beispielrechnung genommen)
+  function zeitlimit(k, settings, flip, q) {
     const s = withDefaults(settings);
-    const q = question(k, flip);
+    if (TYP[k]) k = (q && q.konkret) || TYP[k].gen();
+    q = question(k, flip);
     // Zeichen zum Tippen; mit Minus- und Komma-Taste kommt das «OK» dazu (kein automatisches Abschicken)
     const zeichen = q.typ === 'janein' ? 1 : q.antwort.length + (tasten(bereichOf(k)) === 'extra' ? 1 : 0);
     let t = s.lesezeit + zeichen * s.tippzeit;
@@ -608,7 +641,7 @@
   window.Facts = {
     DEFAULT_SETTINGS, DEFAULT_ZUSATZ, KATEGORIEN, BEREICHE, MIXE, withDefaults, key, parse, bereichOf, bereich, istEinmaleins,
     gruppen, bereichFacts, aktiveBereiche, aktiveKategorien, wahlListe, wahl, teile, allFacts,
-    question, label, shortText, kachelText, richtig, zahlAus, tasten, tipp, istLeicht, status, istGruen, wackelt, applyAnswer,
+    question, label, shortText, kachelText, istTyp, zielFor, richtig, zahlAus, tasten, tipp, istLeicht, status, istGruen, wackelt, applyAnswer,
     STATUS_TEXT, shareColor, zeitlimit, fz, escapeHtml
   };
 })();

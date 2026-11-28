@@ -17,11 +17,17 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 | Dezimalzahlen | Mal und durch 10, 100, 1000 (3,7 ⋅ 100) |
 | Brüche und Prozente | Bruch, Dezimalzahl, Prozent (3/4 = ? %), Prozentrechnen (25 % von 60) |
 | Teiler und Primzahlen | Primzahlen (Ist 91 prim?), Teilbarkeit (Ist 84 durch 3 teilbar?), mit Ja/Nein-Knöpfen |
-| Masse umrechnen | Längen, Gewichte, Hohlmasse, Zeit (4,5 km = ? m) |
+| Masse umrechnen | Längen, Flächen, Volumen, Gewichte, Hohlmasse, Zeit (4,5 km = ? m, 3 m² = ? dm²) |
 
 - Die Lehrperson schaltet unter **Einstellungen** pro Klasse ein, welche Bereiche sichtbar sind (Standard: die vier 1⋅1-Bereiche). Ausgeblendete Bereiche verschwinden bei den Schüler:innen, die Ergebnisse bleiben gespeichert.
 - Jeder Bereich ausser dem 1⋅1 hat eine einstellbare **Denkzeit**: Zeit = Lesezeit + Zeichen ⋅ Tippzeit + Denkzeit. Bereiche mit Minus- und Kommataste schicken die Antwort mit OK ab (das OK zählt als Zeichen).
 - Welche Reihen beim 1⋅1 dabei sind, legst du ebenfalls pro Klasse fest.
+
+### Merkwissen und Rechenwege
+
+- **Merkwissen** (1⋅1, Quadratzahlen, Wurzeln, Primzahlen, Bruch/Dezimalzahl/Prozent): feste Rechnungen, die man auswendig können soll. Grün nach 3-mal hintereinander richtig und schnell (Primzahlen wegen Ja/Nein: 5-mal).
+- **Rechenwege** (negative Zahlen, mal und durch 10/100/1000, Prozentrechnen, Teilbarkeit, alle Masse): Die Zahlen sind **jedes Mal neu**. Grün wird der **Aufgabentyp** (z. B. «minus eine negative Zahl», «25 %», «m² → dm²»), sobald er 5-mal hintereinander richtig und schnell gelöst wurde. Die Zahl 5 ist in den Einstellungen anpassbar.
+- Die Übersicht zeigt bei Rechenwegen eine Kachel pro Aufgabentyp. Jede komplett grüne Gruppe gibt 1 ⭐.
 
 ## Online und Offline üben
 

@@ -570,7 +570,7 @@
   }
   function zeitSpanne(id) {
     const s = draftSettings();
-    const z = Facts.bereichFacts(s, id).map(k => Facts.zeitlimit(k, s));
+    const z = Facts.bereichFacts(s, id).flatMap(k => Facts.istTyp(k) ? [1, 2, 3, 4, 5, 6, 7, 8].map(() => Facts.zeitlimit(k, s)) : [Facts.zeitlimit(k, s)]);
     const f = x => String(Math.round(x * 10) / 10).replace('.', ',');
     if (!z.length) return '';
     const mn = Math.min(...z), mx = Math.max(...z);
@@ -642,6 +642,7 @@
     drawBereiche();
     zeitPreview();
     $('set-ziel').value = set.ziel;
+    $('set-ziel2').value = set.ziel_streng;
     $('set-n').value = set.aufgaben_pro_runde;
     $('set-msg').textContent = '';
   }
@@ -687,6 +688,7 @@
       tippzeit: clamp($('set-tipp').value, 0.5, 10, 1),
       zuschlag_gross: clamp($('set-zuschlag').value, 0, 30, 2),
       ziel: Math.round(clamp($('set-ziel').value, 1, 10, 3)),
+      ziel_streng: Math.round(clamp($('set-ziel2').value, 1, 10, 5)),
       aufgaben_pro_runde: Math.round(clamp($('set-n').value, 5, 60, 20))
     };
     const name = $('set-name').value.trim().slice(0, 60) || state.cls.name;

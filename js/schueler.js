@@ -185,7 +185,8 @@
     }
     $('explain-body').innerHTML =
       '<p>Jedes Feld ist eine Rechnung. Die Farbe zeigt, wie gut du sie schon auswendig kannst:</p><ul>' +
-      '<li><b>Grün:</b> Sitzt! Du hast sie ' + s.ziel + '-mal hintereinander richtig und schnell gelöst.</li>' +
+      '<li><b>Grün:</b> Sitzt! Du hast sie ' + s.ziel + '-mal hintereinander richtig und schnell gelöst.' +
+        (poolFor('alle').some(k => Facts.zielFor(k, s) > s.ziel) ? ' Bei Ja/Nein-Fragen und bei Aufgaben, die jedes Mal neue Zahlen haben, braucht es ' + s.ziel_streng + '-mal.' : '') + '</li>' +
       '<li><b>Orange:</b> Richtig, aber noch zu langsam oder noch nicht oft genug.</li>' +
       '<li><b>Rot:</b> Beim letzten Mal falsch. Diese Rechnungen kommen öfter dran.</li>' +
       '<li><b>Grau:</b> Noch nicht geübt.</li></ul>' +
@@ -528,7 +529,7 @@
     const flip = Facts.istEinmaleins(k) && Math.random() < 0.5;
     const q = Facts.question(k, flip);
     const mode = q.typ === 'janein' ? 'janein' : Facts.tasten(Facts.bereichOf(k));
-    R.current = { fact: k, flip, q, mode, limit: Facts.zeitlimit(k, state.settings, flip) };
+    R.current = { fact: k, flip, q, mode, limit: Facts.zeitlimit(k, state.settings, flip, q) };
     R.input = '';
     R.locked = false;
     R.correcting = false;
@@ -619,7 +620,7 @@
       R.correcting = false;
       R.locked = true;
       $('answer-box').className = 'answer-box ok';
-      $('feedback').textContent = '✓ Genau, ' + Facts.label(R.current.fact, R.current.flip);
+      $('feedback').textContent = '✓ Genau, ' + (R.current.q.label || Facts.label(R.current.fact, R.current.flip));
       setTimeout(nextQuestion, 700);
     } else {
       R.input = '';
@@ -643,7 +644,7 @@
 
     // lokale Statistik sofort nachführen (Server rechnet gleich); offline wird nichts verändert
     if (!R.offline) {
-      const st = Facts.applyAnswer(state.stats[R.current.fact], correct, fast, state.settings.ziel);
+      const st = Facts.applyAnswer(state.stats[R.current.fact], correct, fast, Facts.zielFor(R.current.fact, state.settings));
       st.last_ms = ms;
       state.stats[R.current.fact] = st;
     }
@@ -674,12 +675,12 @@
       box.className = 'answer-box wrong';
       $('feedback').innerHTML = R.current.q.typ === 'janein'
         ? '✗ Richtig ist: <b>' + esc(R.current.q.satz) + '</b>. Tippe «' + R.current.q.antwort + '».'
-        : '✗ Richtig ist <b>' + esc(Facts.label(R.current.fact, R.current.flip)) + '</b>. Tippe es ein.';
+        : '✗ Richtig ist <b>' + esc(R.current.q.label || Facts.label(R.current.fact, R.current.flip)) + '</b>. Tippe es ein.';
       if (R.offline) {
         // Rechentipp zeigen und die Rechnung früher wiederholen
         const t = document.createElement('div');
         t.className = 'tipp';
-        t.textContent = '💡 ' + Facts.tipp(R.current.fact, R.current.flip);
+        t.textContent = '💡 ' + (R.current.q.tipp || Facts.tipp(R.current.fact, R.current.flip));
         $('feedback').after(t);
         const r = R.retry.find(x => x.fact === R.current.fact); if (r) r.at = R.i + 2;
       }

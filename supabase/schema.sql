@@ -37,6 +37,7 @@ create table if not exists public.classes (
     "abzug_leicht": 0.5,
     "abzug_einer": 1,
     "ziel": 3,
+    "ziel_streng": 5,
     "aufgaben_pro_runde": 20
   }'::jsonb,
   created_at  timestamptz not null default now()
@@ -202,6 +203,7 @@ declare
   v_fast boolean;
   r_f record;
   v_ziel int;
+  v_ziel_f int;
   n_streak int;
   n_miss int;
   n_gruen boolean;
@@ -263,6 +265,11 @@ begin
     v_limit := round(v_limit, 1);
     end if;
     v_fast := v_correct and v_ms <= v_limit * 1000;
+    -- Aufgabentypen mit neuen Zahlen (z. B. 'np-t5', 'ul-t-km-m') und Primzahlen (Ja/Nein) brauchen mehr Treffer in Folge
+    v_ziel_f := v_ziel;
+    if v_fact ~ '^[a-z]{2}-t' or v_fact like 'pr-%' then
+      v_ziel_f := greatest(v_ziel, coalesce((v_settings->>'ziel_streng')::int, 5));
+    end if;
 
     -- bisherigen Stand holen und neuen Stand berechnen
     select * into r_f from fact_stats where student_id = v_student and fact = v_fact for update;
@@ -271,7 +278,7 @@ begin
     n_gruen  := coalesce(r_f.gruen, false);
     n_war    := coalesce(r_f.war_gruen, false);
     n_falsch := coalesce(r_f.falsch_seit_gruen, 0);
-    if v_fast and n_streak >= v_ziel then
+    if v_fast and n_streak >= v_ziel_f then
       n_gruen := true; n_war := true; n_falsch := 0;    -- grün (bzw. erneut bestätigt)
     end if;
     if not v_correct and n_war then

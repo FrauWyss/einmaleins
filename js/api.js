@@ -6,7 +6,7 @@
   // ------------------------------------------------------------------
   // Demo-Modus
   // ------------------------------------------------------------------
-  const DEMO_KEY = 'einmaleins-demo-v10';
+  const DEMO_KEY = 'einmaleins-demo-v11';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
   function uid() { return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
@@ -106,10 +106,10 @@
       const cl = db.classes.find(x => x.id === s.class_id);
       let n = 0, ok = 0, fast = 0;
       for (const r of results) {
-        const lim = Facts.zeitlimit(r.fact, cl.settings, !!r.flip);
+        const lim = Facts.istEinmaleins(r.fact) ? Facts.zeitlimit(r.fact, cl.settings, !!r.flip) : Math.min(60, Math.max(1, +r.limit || 5));
         const isFast = !!r.correct && r.ms <= lim * 1000;
         const idx = db.fact_stats.findIndex(x => x.student_id === s.id && x.fact === r.fact);
-        const neu = Facts.applyAnswer(idx >= 0 ? db.fact_stats[idx] : null, !!r.correct, isFast, Facts.withDefaults(cl.settings).ziel);
+        const neu = Facts.applyAnswer(idx >= 0 ? db.fact_stats[idx] : null, !!r.correct, isFast, Facts.zielFor(r.fact, cl.settings));
         Object.assign(neu, { student_id: s.id, fact: r.fact, last_ms: r.ms, last_seen: new Date().toISOString() });
         if (idx >= 0) db.fact_stats[idx] = neu; else db.fact_stats.push(neu);
         n++; ok += r.correct ? 1 : 0; fast += isFast ? 1 : 0;
