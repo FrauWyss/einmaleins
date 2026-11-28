@@ -6,7 +6,7 @@
   // ------------------------------------------------------------------
   // Demo-Modus
   // ------------------------------------------------------------------
-  const DEMO_KEY = 'einmaleins-demo-v9';
+  const DEMO_KEY = 'einmaleins-demo-v10';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
   function uid() { return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
@@ -17,7 +17,7 @@
     const db = { classes: [], students: [], fact_stats: [], sessions: [] };
     db.classes.push({
       id: classId, name: 'Demo-Klasse', created_at: new Date().toISOString(),
-      settings: Object.assign({}, Facts.DEFAULT_SETTINGS, { reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20] })
+      settings: Object.assign({}, Facts.DEFAULT_SETTINGS, { reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20], bereiche: ['k_mal', 'k_div', 'g_mal', 'g_div', 'quadrat', 'wurzel', 'neg_plus', 'prozent', 'prim', 'laenge'] })
     });
     const names = ['Alina', 'Ben', 'Chiara', 'Dario', 'Elif', 'Finn', 'Gianna', 'Hamza'];
     names.forEach((n, i) => {
@@ -31,8 +31,10 @@
       const days = Math.floor(Math.random() * 6);
       s.last_active = new Date(Date.now() - days * 864e5).toISOString();
       for (const k of Facts.allFacts(db.classes[0].settings)) {
-        const { reihe, faktor } = Facts.parse(k);
-        const stufe = Facts.stufeOf(k);
+        const ein = Facts.istEinmaleins(k);
+        const { reihe, faktor } = ein ? Facts.parse(k) : { reihe: 0, faktor: 0 };
+        const stufe = ein ? Facts.bereich(Facts.bereichOf(k)).legacy : 3;
+        if (!ein && Math.random() < 0.5) continue;
         // schwächere Schüler:innen sind noch nicht bei den oberen Stufen
         if (stufe >= 3 && skill < 0.6) continue;
         if (stufe === 4 && skill < 0.8) continue;

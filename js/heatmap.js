@@ -32,9 +32,12 @@
     }
     html += '</tbody></table></div>';
     container.innerHTML = html;
+    bindTips(container);
+  }
 
+  function bindTips(container) {
     const t = tooltip();
-    container.querySelectorAll('td[data-tip]').forEach(td => {
+    container.querySelectorAll('[data-tip]').forEach(td => {
       const show = e => {
         if (!td.dataset.tip) return;
         t.innerHTML = td.dataset.tip;
@@ -51,5 +54,23 @@
     document.addEventListener('scroll', () => t.classList.add('hidden'), { passive: true, once: true });
   }
 
-  window.Heatmap = { render };
+  // Kachel-Übersicht für Bereiche ohne 1⋅1-Tabelle: eine Zeile pro Gruppe
+  // gruppen: [{ name, facts }], cell(factKey) => { cls, style, text, tip }
+  function kacheln(container, gruppen, cell) {
+    let html = '<div class="kacheln">';
+    for (const g of gruppen) {
+      html += '<div class="k-gruppe"><div class="k-name">' + Facts.escapeHtml(g.name) + '</div><div class="k-tiles">';
+      for (const k of g.facts) {
+        const c = cell(k) || {};
+        html += '<span class="k-tile ' + (c.cls || '') + '"' + (c.style ? ' style="' + c.style + '"' : '') +
+          ' data-tip="' + Facts.escapeHtml(c.tip || '') + '">' + Facts.escapeHtml(c.text != null ? c.text : '') + '</span>';
+      }
+      html += '</div></div>';
+    }
+    html += '</div>';
+    container.innerHTML = html;
+    bindTips(container);
+  }
+
+  window.Heatmap = { render, kacheln };
 })();

@@ -1,34 +1,40 @@
 # 1⋅1-Trainer
 
-Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler:innen üben mit einem knappen Zeitlimit, damit Zählen nicht mehr reicht. Die Lehrperson sieht in einer Klassen-Heatmap, welche Rechnungen bei wem sitzen.
+Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler:innen üben mit einem knappen Zeitlimit, damit Zählen nicht mehr reicht. Dazu Oberstufen-Bereiche wie Quadratzahlen, negative Zahlen, Prozente und Masse. Die Lehrperson sieht in einer Klassen-Übersicht, welche Rechnungen bei wem sitzen.
 
 - **Schüler:innen** (`index.html`): Anmeldung mit persönlichem 6-stelligem Code, ohne E-Mail. Runden mit Zeitbalken, Zahlentastatur fürs iPad, eigene Heatmap.
 - **Lehrperson** (`lehrperson.html`): Klassen anlegen, Schüler:innen erfassen, Code-Karten drucken, Reihen auswählen, Zeitlimit festlegen, Klassen-Heatmap und Einzelansicht.
 
-## Stufen
+## Kategorien und Bereiche
 
-| Stufe | Inhalt | Beispiel |
-|---|---|---|
-| 1 | Kleines 1⋅1 | 7 ⋅ 3 = ? |
-| 2 | Kleines 1⋅1 erkennen (Division) | 21 : 7 = ? und 21 : 3 = ? |
-| 3 | Grosses 1⋅1 | 17 ⋅ 8 = ? |
-| 4 | Grosses 1⋅1 erkennen (Division) | 136 : 17 = ? und 136 : 8 = ? |
+| Kategorie | Bereiche (Beispiel) |
+|---|---|
+| Multiplikation | Kleines 1⋅1 (7 ⋅ 3), Grosses 1⋅1 (17 ⋅ 8) |
+| Division | Kleines 1⋅1 dividieren (21 : 7), Grosses 1⋅1 dividieren (136 : 17) |
+| Mal und geteilt gemischt | erscheint automatisch, wenn mal und dividieren eingeschaltet sind |
+| Quadratzahlen und Wurzeln | Quadratzahlen (13²), Wurzeln (√169) |
+| Negative Zahlen | Plus und minus (−7 + 3), Mal und geteilt (−7 ⋅ 8) |
+| Dezimalzahlen | Mal und durch 10, 100, 1000 (3,7 ⋅ 100) |
+| Brüche und Prozente | Bruch, Dezimalzahl, Prozent (3/4 = ? %), Prozentrechnen (25 % von 60) |
+| Teiler und Primzahlen | Primzahlen (Ist 91 prim?), Teilbarkeit (Ist 84 durch 3 teilbar?), mit Ja/Nein-Knöpfen |
+| Masse umrechnen | Längen, Gewichte, Hohlmasse, Zeit (4,5 km = ? m) |
 
-- Alle Stufen sind immer offen. Die Schüler:innen wählen selbst, was sie üben. Die Seite merkt sich die zuletzt geübte Stufe.
-- Welche Reihen dabei sind, legst du pro Klasse fest (Standard: alle). Reihen 1 bis 10 gehören zu den Stufen 1 und 2, Reihen 11 bis 20 zu den Stufen 3 und 4.
+- Die Lehrperson schaltet unter **Einstellungen** pro Klasse ein, welche Bereiche sichtbar sind (Standard: die vier 1⋅1-Bereiche). Ausgeblendete Bereiche verschwinden bei den Schüler:innen, die Ergebnisse bleiben gespeichert.
+- Jeder Bereich ausser dem 1⋅1 hat eine einstellbare **Denkzeit**: Zeit = Lesezeit + Zeichen ⋅ Tippzeit + Denkzeit. Bereiche mit Minus- und Kommataste schicken die Antwort mit OK ab (das OK zählt als Zeichen).
+- Welche Reihen beim 1⋅1 dabei sind, legst du ebenfalls pro Klasse fest.
 
 ## Online und Offline üben
 
-- **🔴 Online:** mit Zeitlimit. Nur so werden Rechnungen grün, und nur das zählt für Follower und Setup.
-- **🌙 Offline:** ohne Zeit, für die schwierigen Rechnungen (rot und orange) der gewählten Stufe bzw. Reihe. Bei Fehlern gibt es einen Rechentipp (z. B. 7 ⋅ 8 = 7 ⋅ 5 + 7 ⋅ 3 = 35 + 21 = 56). Offline-Runden werden nicht gespeichert: Sie machen nichts grün, aber auch nichts rot.
+- **🔴 Online:** immer **alle Rechnungen des Bereichs gemischt**, mit Zeitlimit. Nur so werden Rechnungen grün, und nur das zählt für Follower und Setup.
+- **🌙 Offline:** ohne Zeit. Hier kann man auch eine einzelne Reihe bzw. Gruppe wählen, sonst kommen die schwierigen Rechnungen (rot und orange) zuerst. Bei Fehlern gibt es einen Rechentipp (z. B. 7 ⋅ 8 = 7 ⋅ 5 + 7 ⋅ 3 = 35 + 21 = 56 oder «75 % sind drei Viertel»). Offline-Runden werden nicht gespeichert: Sie machen nichts grün, aber auch nichts rot.
 
 ## Dein Kanal (Gamification)
 
 - Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem Livestream-Kanal **@Math + Vorname**, mit Avatar, Followern, Ruhm-Titel (Newcomer bis Legende) und einem automatischen, nur positiven Chat (keine echten Nachrichten).
-- **Follower** wachsen mit jeder grünen Rechnung (Stufe 1 fertig ≈ 10K, alles grün = 10 Mio.).
+- **Follower** wachsen mit jeder grünen Rechnung (kleines 1⋅1 fertig ≈ 10K, ganzes 1⋅1 = 10 Mio., weitere Bereiche bringen mehr). Neue Bereiche freischalten kostet niemanden Follower.
 
 ### Upgrade-Punkte ⭐ und Shop
-- **1 ⭐ pro komplett grüne Reihe** (in jeder Stufe), **+1 ⭐** fürs Wochenziel (3 Live-Tage in einer Woche) und **+1 ⭐** für jeden neuen Ruhm-Titel.
+- **1 ⭐ pro komplett grüne Reihe** bzw. Gruppe (in jedem Bereich), **+1 ⭐** fürs Wochenziel (3 Live-Tage in einer Woche) und **+1 ⭐** für jeden neuen Ruhm-Titel.
 - Im **🛒 Upgrade-Shop** wählen die Schüler:innen selbst, was sie ausbauen. Jede Kategorie hat Stufen (Kosten 1, 1, 2, 2, 3 ⭐). Gekaufte Stufen kann man jederzeit wieder wählen oder ausschalten. Gesperrte Stufen sind grau sichtbar.
 - **🎙️ Streaming-Setup** (im Zimmer sichtbar): Mikrofon und Audio, Bildschirme, Beleuchtung, Tisch und Stuhl, Tastatur und Maus, Wanddeko, Gemütlich, Raum. Die LED-Farbe ist gratis.
 - **🎨 Mein Layout** (beim Online-Üben): Tasten (farbig, Neon, Glas), Hintergrund (Farbverlauf, Nachthimmel, Synthwave), Zeitbalken (Regenbogen, Feuer, Laser), Treffer-Effekt (Aufleuchten, Funken, Konfetti), Facecam mit Avatar, Live-Chat mit Follower-Zähler.

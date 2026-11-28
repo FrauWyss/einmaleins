@@ -58,8 +58,8 @@ alter table public.students add column if not exists kanal jsonb not null defaul
 -- Eine Zeile pro Schüler:in und Rechnung.
 -- fact: 'm-7-8' = Reihe 7, Faktor 8, Malrechnung (7 ⋅ 8 bzw. 8 ⋅ 7)
 --       'd-7-8' = Division 56 : 7 = 8 bzw. 56 : 8 = 7
--- Stufen: 1 = kleines 1⋅1, 2 = kleines erkennen (Division),
---         3 = grosses 1⋅1, 4 = grosses erkennen (Division)
+-- Weitere Bereiche haben eigene Schlüssel, z. B. 'qu-13' (13²), 'pv-25-60' (25 % von 60),
+-- 'ul-4.5-km-m' (4,5 km in m). Siehe js/facts.js.
 create table if not exists public.fact_stats (
   student_id    uuid not null references public.students(id) on delete cascade,
   fact          text not null,
@@ -180,7 +180,7 @@ as $$
 $$;
 
 -- Ergebnisse einer Runde speichern.
--- p_results: [{"fact":"m-7-8","correct":true,"ms":2310,"flip":false}, ...]
+-- p_results: [{"fact":"m-7-8","correct":true,"ms":2310,"flip":false}, {"fact":"qu-13","correct":true,"ms":3100,"limit":6}, ...]
 -- Ob eine Antwort «schnell» war, entscheidet der Server anhand des Zeitlimits der Klasse.
 create or replace function public.student_submit(p_code text, p_results jsonb)
 returns json
@@ -226,11 +226,17 @@ begin
 
   for item in select * from jsonb_array_elements(p_results) loop
     v_fact := item->>'fact';
-    if v_fact !~ '^[md]-([1-9]|1[0-9]|20)-([1-9]|10)$' then
+    if v_fact is null then
       continue;
     end if;
     v_correct := coalesce((item->>'correct')::boolean, false);
     v_ms := least(greatest(coalesce((item->>'ms')::int, 600000), 0), 600000);
+    if v_fact ~ '^[a-z]{2}-[0-9a-z._-]{1,24}$' then
+      -- weitere Bereiche (Quadratzahlen, Prozente, Masse …): Zeitlimit kommt aus der App, 1 bis 60 Sek.
+      v_limit := round(least(greatest(coalesce((item->>'limit')::numeric, 5), 1), 60), 1);
+    elsif v_fact !~ '^[md]-([1-9]|1[0-9]|20)-([1-9]|10)$' then
+      continue;
+    else
     v_reihe := split_part(v_fact, '-', 2)::int;
     v_faktor := split_part(v_fact, '-', 3)::int;
     -- Zeitlimit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit (+ Zuschläge)
@@ -255,6 +261,7 @@ begin
     end if;
     v_limit := greatest(v_limit, 1);
     v_limit := round(v_limit, 1);
+    end if;
     v_fast := v_correct and v_ms <= v_limit * 1000;
 
     -- bisherigen Stand holen und neuen Stand berechnen

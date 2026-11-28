@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>1⋅1-Trainer</title>
-  <link rel="stylesheet" href="css/style.css?v=20261128j">
+  <link rel="stylesheet" href="css/style.css?v=20261128k">
 </head>
 <body>
   <header class="topbar">
@@ -34,11 +34,7 @@
       <div class="card">
         <h1 id="hello">Hallo!</h1>
         <p class="muted" id="class-name"></p>
-        <div class="stufen" id="stufen"></div>
-        <div class="row" style="margin-top:1rem">
-          <label for="sel-reihe" style="margin:0">Was willst du üben?</label>
-          <select id="sel-reihe" style="width:auto"></select>
-        </div>
+        <div id="stufen"></div>
         <div class="modus-row">
           <button id="btn-start" class="big cta modus">
             <span class="m-title">🔴 Online</span>
@@ -49,12 +45,16 @@
             <span class="m-sub">ohne Zeit, mit Tipps</span>
           </button>
         </div>
+        <div class="offline-wahl">
+          <label for="sel-reihe">🌙 Offline üben:</label>
+          <select id="sel-reihe"></select>
+        </div>
         <p class="muted small" id="offline-hint" style="margin:.5rem 0 0;text-align:center"></p>
       </div>
 
       <div class="card">
         <div class="row" style="margin-bottom:.75rem">
-          <h2 class="grow" style="margin:0">Deine Übersicht</h2>
+          <h2 class="grow" style="margin:0">Deine Übersicht <span class="muted small" id="view-name"></span></h2>
           <div class="seg" id="seg-stufe"></div>
         </div>
         <div id="home-heatmap"></div>
@@ -92,15 +92,10 @@
           <button id="btn-abort" class="ghost">Beenden</button>
         </div>
         <div class="timer" id="timer"><div id="timer-bar"></div></div>
-        <div class="question" id="question">7 ⋅ 8</div>
-        <div class="answer-box" id="answer-box"></div>
+        <div class="q-wrap"><div class="question" id="question">7 ⋅ 8</div><div class="q-sub" id="question-sub"></div></div>
+        <div class="answer-row"><div class="answer-box" id="answer-box"></div><span class="answer-unit" id="answer-unit"></span></div>
         <div class="feedback" id="feedback"></div>
-        <div class="keypad" id="keypad">
-          <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
-          <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
-          <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
-          <button data-k="del" aria-label="Löschen">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok">OK</button>
-        </div>
+        <div class="keypad" id="keypad"></div>
         <div class="dots" id="dots"></div>
         <div class="live-chat hidden" id="live-chat"></div>
       </div>
@@ -128,11 +123,11 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=20261128j"></script>
-  <script src="js/facts.js?v=20261128j"></script>
-  <script src="js/heatmap.js?v=20261128j"></script>
-  <script src="js/kanal.js?v=20261128j"></script>
-  <script src="js/api.js?v=20261128j"></script>
-  <script src="js/schueler.js?v=20261128j"></script>
+  <script src="js/config.js?v=20261128k"></script>
+  <script src="js/facts.js?v=20261128k"></script>
+  <script src="js/heatmap.js?v=20261128k"></script>
+  <script src="js/kanal.js?v=20261128k"></script>
+  <script src="js/api.js?v=20261128k"></script>
+  <script src="js/schueler.js?v=20261128k"></script>
 </body>
 </html>

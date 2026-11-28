@@ -1,5 +1,5 @@
 // «Dein Kanal»: Handy mit Stream-Setup, Followern und positivem Chat
-// Jede komplett grüne Reihe in einer Stufe schaltet einen Gegenstand frei (4 Stufen ⋅ 10 Reihen = 40).
+// Jede komplett grüne Gruppe (beim 1⋅1 eine Reihe) gibt einen Upgrade-Punkt.
 (function () {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -479,15 +479,12 @@
 
 
   // ---------------- Berechnung: Follower, Gegenstände ----------------
-  // Follower wachsen mit dem Anteil grüner Rechnungen (gewichtet nach Stufe), logarithmisch:
-  // Stufe 1 fertig ≈ 10K, Stufe 1+2 ≈ 100K, dazu Stufe 3 ≈ 1 Mio., alles grün = 10 Mio.
-  const STUFEN_GEWICHT = { 1: 1, 2: 2, 3: 4, 4: 8 };
-
-  function reiheGruen(settings, stats, stufe, reihe) {
-    const facts = Facts.stufeFacts(settings, stufe).filter(k => Facts.parse(k).reihe === reihe);
-    if (!facts.length) return false;
-    return facts.every(k => Facts.status(stats[k], settings.ziel) === 'green');
-  }
+  // Follower wachsen mit den grünen Rechnungen (gewichtet nach Bereich), logarithmisch:
+  // kleines 1⋅1 fertig ≈ 10K, dazu dividieren ≈ 100K, dazu grosses 1⋅1 ≈ 1 Mio., ganzes 1⋅1 = 10 Mio.
+  // Weitere Bereiche bringen zusätzliche Follower. Es zählt die Summe, nicht der Anteil:
+  // Schaltet die Lehrperson neue Bereiche frei, verliert niemand Follower.
+  const GEWICHT = { k_mal: 1, k_div: 2, g_mal: 4, g_div: 8 };
+  const gewicht = id => GEWICHT[id] || 3;
 
   function tagKey(d) { const x = new Date(d); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); }
 
@@ -549,26 +546,22 @@
 
   // Follower aus grünen Rechnungen (logarithmisch, am Anfang jeder Stufe schnell)
   function followerFor(settings, stats, sessions) {
-    let score = 0, max = 0;
-    for (const n of [1, 2, 3, 4]) {
-      for (const k of Facts.stufeFacts(settings, n)) {
-        max += STUFEN_GEWICHT[n];
-        if (Facts.status(stats[k], settings.ziel) === 'green') score += STUFEN_GEWICHT[n];
+    let score = 0;
+    for (const b of Facts.aktiveBereiche(settings)) {
+      for (const k of Facts.bereichFacts(settings, b.id)) {
+        if (Facts.status(stats[k], settings.ziel) === 'green') score += gewicht(b.id);
       }
     }
-    const tot = n => Facts.stufeFacts(settings, n).length * STUFEN_GEWICHT[n];
-    const m1 = tot(1), m2 = m1 + tot(2), m3 = m2 + tot(3);
-    const pts = [[0, 1.3], [m1 / (max || 1), 4], [m2 / (max || 1), 5], [m3 / (max || 1), 6], [1, 7]]
-      .filter((x, i, a) => i === 0 || x[0] > a[i - 1][0]);
-    const p = max ? score / max : 0;
-    let lg = pts[pts.length - 1][1];
+    const pts = [[0, 1.3], [100, 4], [300, 5], [700, 6], [1500, 7], [3000, 7.5], [6000, 8]];
+    let lg = 8 + (score - 6000) / 12000;
     for (let i = 1; i < pts.length; i++) {
-      if (p <= pts[i][0]) {
-        const t = Math.sqrt((p - pts[i - 1][0]) / ((pts[i][0] - pts[i - 1][0]) || 1));
+      if (score <= pts[i][0]) {
+        const t = Math.sqrt((score - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]));
         lg = pts[i - 1][1] + t * (pts[i][1] - pts[i - 1][1]);
         break;
       }
     }
+    lg = Math.min(lg, 9);
     const tage30 = new Set((sessions || []).filter(x => Date.now() - new Date(x.started_at) < 30 * 864e5).map(x => tagKey(x.started_at)));
     const bonus = Math.min(0.3, tage30.size * 0.02);
     return { followers: Math.round(Math.pow(10, lg) * (1 + bonus)), tage30: tage30.size };
@@ -582,15 +575,15 @@
     const events = [];
     const warnReihen = [];
 
-    // Reihen prüfen: Punkt verdienen, Warnung, Verlust
-    for (const n of [1, 2, 3, 4]) {
-      const proReihe = {};
-      for (const f of Facts.stufeFacts(settings, n)) (proReihe[Facts.parse(f).reihe] = proReihe[Facts.parse(f).reihe] || []).push(f);
-      for (const r of Object.keys(proReihe)) {
-        const key = n + '-' + r, facts = proReihe[r];
+    // Gruppen (Reihen) prüfen: Punkt verdienen, Warnung, Verlust
+    for (const b of Facts.aktiveBereiche(settings)) {
+      for (const g of Facts.gruppen(settings, b.id)) {
+        const key = (b.legacy ? b.legacy : b.id) + '-' + g.id, facts = g.facts;
+        if (!facts.length) continue;
+        const info = { bereich: b.name, gruppe: g.name, kurz: g.kurz, text: (b.einmaleins ? 'die ' + g.name : '«' + g.name + '»') + ' (' + b.name + ')' };
         const komplett = facts.every(f => Facts.status(stats[f], settings.ziel) === 'green');
         if (!k.reihen[key]) {
-          if (komplett) { k.reihen[key] = true; k.verdient++; events.push({ typ: 'punkt', stufe: n, reihe: +r }); }
+          if (komplett) { k.reihen[key] = true; k.verdient++; events.push(Object.assign({ typ: 'punkt' }, info)); }
           continue;
         }
         const gelb = facts.filter(f => Facts.wackelt(stats[f], settings.ziel)).length;
@@ -602,15 +595,15 @@
           if (last) {
             const u = UPG[last.u], lv = besitz(k, last.u) + 1;
             if (k.auswahl[last.u] !== undefined) k.auswahl[last.u] = Math.min(k.auswahl[last.u], lv - 1);
-            events.push({ typ: 'verlust', stufe: n, reihe: +r, upgrade: u ? u.stufen[lv - 1].name : '' });
+            events.push(Object.assign({ typ: 'verlust', upgrade: u ? u.stufen[lv - 1].name : '' }, info));
           } else if (k.verdient - k.ausgegeben > 0) {
             k.ausgegeben++;
-            events.push({ typ: 'verlust', stufe: n, reihe: +r, punkt: true });
+            events.push(Object.assign({ typ: 'verlust', punkt: true }, info));
           } else {
-            events.push({ typ: 'verlust', stufe: n, reihe: +r, nichts: true });
+            events.push(Object.assign({ typ: 'verlust', nichts: true }, info));
           }
         } else if (gelb >= 1 || maxFalsch >= 3) {
-          warnReihen.push({ stufe: n, reihe: +r });
+          warnReihen.push(info);
         }
       }
     }
@@ -758,7 +751,7 @@
     let i = Math.floor(Math.random() * 100);
     events.forEach(e => {
       if (e.typ === 'bonus') out.push(msg(e.grund === 'Wochenziel' ? 'Wochenziel geschafft! +1 ⭐ 🔥' : e.grund + '! +1 ⭐ 🎉', i++));
-      if (e.typ === 'punkt') out.push(msg('die ' + e.reihe + 'er sitzen komplett! +1 ⭐', i++));
+      if (e.typ === 'punkt') out.push(msg(e.kurz + ' sitzen komplett! +1 ⭐', i++));
       if (e.typ === 'verlust') out.push(msg('ich glaub an dich, komme später wieder 💜', i++));
     });
     return out;

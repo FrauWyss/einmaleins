@@ -1,96 +1,422 @@
-// Gemeinsame Logik für Stufen, Rechnungen, Status und Farben
+// Gemeinsame Logik: Kategorien, Bereiche, Rechnungen, Status und Farben
 //
-// Schlüssel einer Rechnung (Reihe r, Faktor f):
-//   m-7-3   7 ⋅ 3 = ?            Stufe 1 (Reihe bis 10) bzw. Stufe 3 (Reihe 11 bis 20)
-//   d-7-3   21 : 7 = ? oder 21 : 3 = ?   Stufe 2 bzw. Stufe 4
-// «flip» dreht die Aufgabe: 3 ⋅ 7 statt 7 ⋅ 3, bzw. 21 : 3 = 7 statt 21 : 7 = 3.
+// Ein «Bereich» ist ein Übungsgebiet mit eigenen Rechnungen, z. B. «Kleines 1⋅1» oder «Quadratzahlen».
+// Bereiche gehören zu Kategorien (Multiplikation, Division, Negative Zahlen …) und sind in Gruppen
+// eingeteilt (beim 1⋅1 die Reihen). Jede komplett grüne Gruppe gibt einen Upgrade-Punkt.
+//
+// Schlüssel einer Rechnung:
+//   m-7-3        7 ⋅ 3                (kleines bzw. grosses 1⋅1)
+//   d-7-3        21 : 7 bzw. 21 : 3   (dividieren; «flip» dreht die Aufgabe)
+//   qu-13        13²                  wu-13   √169
+//   np-n3-8      −3 + 8               nm-6-n2   6 − (−2)       (n = negativ)
+//   nx-n7-8      −7 ⋅ 8               nq-n56-8  −56 : 8
+//   zm-3.7-100   3,7 ⋅ 100            zd-36-100 36 : 100
+//   bp-3_4       3/4 in %             bd-3_4    3/4 als Dezimalzahl
+//   dp-0.2       0,2 in %             pd-25     25 % als Dezimalzahl
+//   pv-25-60     25 % von 60          ps-12-48  12 von 48 in %
+//   pr-91        Ist 91 eine Primzahl?          tb-3-84   Ist 84 durch 3 teilbar?
+//   ul-4.5-km-m  4,5 km in m   (ug Gewicht, uh Hohlmass, uz Zeit)
 (function () {
+  const DEFAULT_ZUSATZ = {
+    quadrat: 1, wurzel: 1, neg_plus: 2, neg_mal: 2, zehner: 3, bdp: 3, prozent: 4,
+    prim: 2, teiler: 3, laenge: 3, gewicht: 3, hohl: 3, zeit: 4
+  };
+
   const DEFAULT_SETTINGS = {
-    stufen: [1, 2, 3, 4],
+    bereiche: ['k_mal', 'k_div', 'g_mal', 'g_div'],
     reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
     lesezeit: 1,           // Sekunden zum Lesen der Aufgabe
-    tippzeit: 1,           // Sekunden pro Ziffer des Resultats
-    zuschlag_gross: 2,     // zusätzliche Sekunden beim grossen 1⋅1 (Stufen 3 und 4)
-    zuschlag_division: 0,  // zusätzliche Sekunden bei Divisionen (Stufen 2 und 4)
+    tippzeit: 1,           // Sekunden pro getipptem Zeichen des Resultats
+    zuschlag_gross: 2,     // zusätzliche Sekunden beim grossen 1⋅1 (und Quadratzahlen ab 11²)
+    zuschlag_division: 0,  // zusätzliche Sekunden beim 1⋅1 dividieren
     leichte_reihen: [2, 5], // Merkreihen, die schneller gehen sollen (nur kleines 1⋅1)
     abzug_leicht: 0.5,     // so viele Sekunden weniger bei leichten Reihen
     abzug_einer: 1,        // Faktor 1 (1 ⋅ 7, 7 : 1, 7 : 7): so viele Sekunden weniger, ohne Zuschläge
+    zusatz: DEFAULT_ZUSATZ, // Denkzeit pro Bereich (ausser 1⋅1), in Sekunden
     ziel: 3,
     aufgaben_pro_runde: 20
   };
 
-  const STUFEN = [
-    { n: 1, name: 'Kleines 1⋅1', beispiel: '7 ⋅ 3 = ?', op: 'm', gross: false },
-    { n: 2, name: 'Kleines 1⋅1 dividieren', beispiel: '21 : 7 = ?', op: 'd', gross: false },
-    { n: 3, name: 'Grosses 1⋅1', beispiel: '17 ⋅ 8 = ?', op: 'm', gross: true },
-    { n: 4, name: 'Grosses 1⋅1 dividieren', beispiel: '136 : 17 = ?', op: 'd', gross: true }
+  const KATEGORIEN = [
+    { id: 'mult', name: 'Multiplikation', icon: '✖️' },
+    { id: 'div', name: 'Division', icon: '➗' },
+    { id: 'mix', name: 'Mal und geteilt gemischt', icon: '🔀' },
+    { id: 'pot', name: 'Quadratzahlen und Wurzeln', icon: '²' },
+    { id: 'neg', name: 'Negative Zahlen', icon: '➖' },
+    { id: 'dez', name: 'Dezimalzahlen', icon: ',' },
+    { id: 'bdp', name: 'Brüche und Prozente', icon: '%' },
+    { id: 'teil', name: 'Teiler und Primzahlen', icon: '🔍' },
+    { id: 'masse', name: 'Masse umrechnen', icon: '📏' }
   ];
+
+  // ---------------- Hilfsfunktionen ----------------
+  function rng(seed) {
+    let s = seed;
+    return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  }
+  const enc = x => (x < 0 ? 'n' : '') + String(Math.abs(x));
+  const dec = t => (t[0] === 'n' ? -Number(t.slice(1)) : Number(t));
+  const rund = x => Math.round(x * 1e6) / 1e6;
+  // Zahl schweizerisch schreiben: Dezimalkomma, echtes Minuszeichen
+  function fz(x) {
+    const r = rund(x);
+    let s = String(Math.abs(r));
+    if (s.includes('e')) s = Math.abs(r).toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    return (r < 0 ? '−' : '') + s.replace('.', ',');
+  }
+  const kl = x => (x < 0 ? '(' + fz(x) + ')' : fz(x)); // zweite Zahl in Klammern, wenn negativ
+  const frac = (z, n) => '<span class="frac"><span>' + z + '</span><span>' + n + '</span></span>';
+  const ggt = (a, b) => (b ? ggt(b, a % b) : Math.abs(a));
+  const M = (x, y) => x + ' ⋅ ' + y;
+
+  // ---------------- Feste Aufgabenlisten ----------------
+  function einmalig(gen, n) {
+    const seen = new Set(), out = [];
+    let guard = 0;
+    while (out.length < n && guard++ < 2000) {
+      const k = gen();
+      if (k && !seen.has(k)) { seen.add(k); out.push(k); }
+    }
+    return out;
+  }
+
+  const NEG_PLUS = (function () {
+    const r = rng(11), I = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const nz = (a, b) => { let x = 0; while (!x) x = I(a, b); return x; };
+    return [
+      { id: '1', name: 'Negativ plus positiv (−7 + 3)', kurz: 'die Rechnungen wie −7 + 3', facts: einmalig(() => 'np-' + enc(-I(1, 12)) + '-' + enc(I(1, 12)), 10) },
+      { id: '2', name: 'Plus eine negative Zahl (4 + (−9))', kurz: 'die Rechnungen wie 4 + (−9)', facts: einmalig(() => 'np-' + enc(nz(-12, 12)) + '-' + enc(-I(1, 12)), 10) },
+      { id: '3', name: 'Minus (3 − 8)', kurz: 'die Rechnungen wie 3 − 8', facts: einmalig(() => { const a = nz(-9, 9), b = I(2, 12); return a - b < 0 ? 'nm-' + enc(a) + '-' + enc(b) : null; }, 10) },
+      { id: '4', name: 'Minus eine negative Zahl (6 − (−2))', kurz: 'die Rechnungen wie 6 − (−2)', facts: einmalig(() => 'nm-' + enc(nz(-12, 12)) + '-' + enc(-I(1, 12)), 10) }
+    ];
+  })();
+
+  const NEG_MAL = (function () {
+    const r = rng(23), I = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const sg = [[-1, 1], [1, -1], [-1, -1]];
+    let i = 0;
+    const mal = einmalig(() => { const s = sg[i++ % 3]; return 'nx-' + enc(s[0] * I(2, 9)) + '-' + enc(s[1] * I(2, 9)); }, 12);
+    i = 0;
+    const div = einmalig(() => { const s = sg[i++ % 3], x = I(2, 9), y = I(2, 9); return 'nq-' + enc(s[0] * x * y) + '-' + enc(s[1] * y); }, 12);
+    return [
+      { id: '1', name: 'Mal (−7 ⋅ 8)', kurz: 'die Rechnungen wie −7 ⋅ 8', facts: mal },
+      { id: '2', name: 'Geteilt (−56 : 8)', kurz: 'die Rechnungen wie −56 : 8', facts: div }
+    ];
+  })();
+
+  const ZEHNER = [
+    { id: '1', name: 'Mal 10, 100, 1000', kurz: 'die Mal-Rechnungen mit 10, 100, 1000',
+      facts: [[7, 100], [45, 10], [3.7, 100], [0.8, 10], [12, 1000], [2.5, 100], [0.06, 100], [1.25, 1000], [30, 100], [0.4, 1000], [6.3, 10], [0.75, 100]].map(x => 'zm-' + x[0] + '-' + x[1]) },
+    { id: '2', name: 'Durch 10, 100, 1000', kurz: 'die Geteilt-Rechnungen mit 10, 100, 1000',
+      facts: [[450, 10], [7, 10], [36, 100], [2500, 1000], [8, 100], [125, 1000], [60, 100], [3.2, 10], [900, 1000], [75, 10], [4, 100], [580, 100]].map(x => 'zd-' + x[0] + '-' + x[1]) }
+  ];
+
+  const BDP = [
+    { id: '1', name: 'Bruch in Prozent (3/4 = 75 %)', kurz: 'die Brüche in Prozent',
+      facts: ['1_2', '1_4', '3_4', '1_5', '2_5', '3_5', '4_5', '1_10', '3_10', '7_10', '1_20', '1_25'].map(x => 'bp-' + x) },
+    { id: '2', name: 'Dezimalzahl in Prozent (0,2 = 20 %)', kurz: 'die Dezimalzahlen in Prozent',
+      facts: [0.5, 0.25, 0.75, 0.2, 0.1, 0.05, 0.4, 0.01, 0.9, 0.35, 0.6, 1.5].map(x => 'dp-' + x) },
+    { id: '3', name: 'Prozent in Dezimalzahl (25 % = 0,25)', kurz: 'die Prozente als Dezimalzahl',
+      facts: [50, 25, 75, 20, 10, 5, 1, 40, 80, 12, 30, 150].map(x => 'pd-' + x) },
+    { id: '4', name: 'Bruch in Dezimalzahl (3/4 = 0,75)', kurz: 'die Brüche als Dezimalzahl',
+      facts: ['1_2', '1_4', '3_4', '1_5', '2_5', '4_5', '1_10', '7_10', '1_8', '3_8', '1_20', '3_20'].map(x => 'bd-' + x) }
+  ];
+
+  const PROZENT = [
+    { id: '1', name: '10 %, 50 % und 1 %', kurz: 'die Rechnungen mit 10 %, 50 % und 1 %',
+      facts: [[10, 80], [50, 46], [1, 300], [10, 250], [50, 90], [1, 700], [10, 35], [50, 18], [1, 2500], [10, 1200]].map(x => 'pv-' + x[0] + '-' + x[1]) },
+    { id: '2', name: '25 %, 20 % und 5 %', kurz: 'die Rechnungen mit 25 %, 20 % und 5 %',
+      facts: [[25, 60], [20, 35], [5, 80], [25, 200], [20, 150], [5, 240], [25, 48], [20, 45], [5, 60], [25, 36]].map(x => 'pv-' + x[0] + '-' + x[1]) },
+    { id: '3', name: '75 %, 30 %, 150 % …', kurz: 'die schwierigeren Prozente',
+      facts: [[75, 40], [30, 50], [40, 60], [75, 120], [30, 90], [60, 50], [15, 80], [200, 7], [90, 30], [150, 40]].map(x => 'pv-' + x[0] + '-' + x[1]) },
+    { id: '4', name: 'Wie viel Prozent? (12 von 48)', kurz: 'die Prozentsätze',
+      facts: [[12, 48], [15, 60], [9, 90], [30, 40], [7, 35], [45, 50], [6, 200], [18, 24], [24, 30], [33, 300]].map(x => 'ps-' + x[0] + '-' + x[1]) }
+  ];
+
+  const PRIM_ZAHLEN = (function () {
+    const out = [1, 2, 3, 5, 7];
+    for (let n = 9; n <= 99; n += 2) if (n % 5 !== 0) out.push(n);
+    return out;
+  })();
+  const PRIM = [
+    { id: '1', name: 'Bis 30', kurz: 'die Primzahlen bis 30', facts: PRIM_ZAHLEN.filter(n => n <= 30).map(n => 'pr-' + n) },
+    { id: '2', name: '31 bis 60', kurz: 'die Primzahlen von 31 bis 60', facts: PRIM_ZAHLEN.filter(n => n > 30 && n <= 60).map(n => 'pr-' + n) },
+    { id: '3', name: '61 bis 100', kurz: 'die Primzahlen von 61 bis 100', facts: PRIM_ZAHLEN.filter(n => n > 60).map(n => 'pr-' + n) }
+  ];
+
+  const TEILER = (function () {
+    const r = rng(37);
+    const gruppe = (id, name, kurz, divs) => {
+      const used = new Set(), facts = [];
+      for (let i = 0; facts.length < 12 && i < 200; i++) {
+        const t = divs[facts.length % divs.length];
+        const ja = Math.floor(facts.length / divs.length) % 2 === 0;
+        let n = 24 + Math.floor(r() * 700);
+        if (ja) n -= n % t;
+        else {
+          if ((t === 9 || t === 6 || t === 4) && r() < 0.6) { const h = t === 4 ? 2 : 3; n -= n % h; }
+          while (n % t === 0) n += (t === 9 ? 3 : t === 4 || t === 6 ? 2 : 1);
+        }
+        const k = 'tb-' + t + '-' + n;
+        if (!used.has(k)) { used.add(k); facts.push(k); }
+      }
+      return { id, name, kurz, facts };
+    };
+    return [
+      gruppe('1', 'Durch 2, 5 und 10', 'die Teiler 2, 5 und 10', [2, 5, 10]),
+      gruppe('2', 'Durch 3 und 9', 'die Teiler 3 und 9', [3, 9]),
+      gruppe('3', 'Durch 4 und 6', 'die Teiler 4 und 6', [4, 6])
+    ];
+  })();
+
+  // Einheiten: Faktor zur kleinsten Einheit
+  const EINHEITEN = {
+    ul: { mm: 1, cm: 10, dm: 100, m: 1000, km: 1e6 },
+    ug: { g: 1, kg: 1000, t: 1e6 },
+    uh: { ml: 1, cl: 10, dl: 100, l: 1000 },
+    uz: { s: 1, min: 60, h: 3600, d: 86400 }
+  };
+  const einheitName = (u, x) => (u === 'd' ? (x === 1 ? 'Tag' : 'Tage') : u);
+  const masseGruppen = (p, wort, klein, gross) => [
+    { id: '1', name: 'In die kleinere Einheit (' + klein[0][0].toString().replace('.', ',') + ' ' + einheitName(klein[0][1], klein[0][0]) + ' = ? ' + klein[0][2] + ')', kurz: 'die ' + wort + ' in kleinere Einheiten', facts: klein.map(x => p + '-' + x.join('-')) },
+    { id: '2', name: 'In die grössere Einheit (' + gross[0][0] + ' ' + gross[0][1] + ' = ? ' + einheitName(gross[0][2], 2) + ')', kurz: 'die ' + wort + ' in grössere Einheiten', facts: gross.map(x => p + '-' + x.join('-')) }
+  ];
+  const LAENGE = masseGruppen('ul', 'Längen',
+    [[3, 'm', 'cm'], [4.5, 'km', 'm'], [7, 'cm', 'mm'], [2.5, 'm', 'cm'], [6, 'dm', 'cm'], [0.8, 'm', 'cm'], [1.2, 'km', 'm'], [5, 'm', 'mm'], [0.3, 'km', 'm'], [3.5, 'dm', 'mm']],
+    [[350, 'cm', 'm'], [2000, 'm', 'km'], [80, 'mm', 'cm'], [45, 'cm', 'm'], [750, 'm', 'km'], [6, 'mm', 'cm'], [120, 'cm', 'm'], [30, 'cm', 'dm'], [2500, 'mm', 'm'], [5, 'dm', 'm']]);
+  const GEWICHT = masseGruppen('ug', 'Gewichte',
+    [[3, 'kg', 'g'], [2.5, 'kg', 'g'], [4, 't', 'kg'], [0.5, 'kg', 'g'], [1.2, 't', 'kg'], [0.25, 'kg', 'g'], [7, 't', 'kg'], [0.8, 'kg', 'g'], [1.5, 't', 'kg'], [0.1, 'kg', 'g']],
+    [[4000, 'g', 'kg'], [1500, 'g', 'kg'], [2000, 'kg', 't'], [250, 'g', 'kg'], [750, 'kg', 't'], [500, 'g', 'kg'], [3500, 'kg', 't'], [50, 'g', 'kg'], [1200, 'g', 'kg'], [100, 'kg', 't']]);
+  const HOHL = masseGruppen('uh', 'Hohlmasse',
+    [[2, 'l', 'dl'], [3, 'l', 'ml'], [5, 'dl', 'ml'], [1.5, 'l', 'dl'], [4, 'dl', 'cl'], [0.5, 'l', 'ml'], [2, 'cl', 'ml'], [0.7, 'l', 'cl'], [2.5, 'l', 'ml'], [3, 'l', 'cl']],
+    [[30, 'dl', 'l'], [500, 'ml', 'l'], [250, 'ml', 'dl'], [75, 'cl', 'l'], [5, 'dl', 'l'], [1500, 'ml', 'l'], [40, 'ml', 'cl'], [200, 'cl', 'l'], [8, 'dl', 'l'], [330, 'ml', 'dl']]);
+  const ZEIT = masseGruppen('uz', 'Zeiten',
+    [[3, 'h', 'min'], [2, 'min', 's'], [1.5, 'h', 'min'], [2, 'd', 'h'], [0.5, 'h', 'min'], [5, 'min', 's'], [0.25, 'h', 'min'], [1, 'd', 'h'], [1.5, 'min', 's'], [4, 'h', 'min']],
+    [[120, 'min', 'h'], [240, 's', 'min'], [90, 'min', 'h'], [72, 'h', 'd'], [30, 'min', 'h'], [180, 's', 'min'], [15, 'min', 'h'], [48, 'h', 'd'], [600, 's', 'min'], [45, 'min', 'h']]);
+
+  const range = (a, z) => Array.from({ length: z - a + 1 }, (_, i) => a + i);
+  const POT = (p, a, z) => range(a, z).map(n => p + '-' + n);
+
+  // ---------------- Bereiche ----------------
+  // einmaleins: Bereich des 1⋅1 (mit Reihen und Heatmap); legacy: alte Stufen-Nummer (für bisherige Punkte)
+  function reihenGruppen(op, gross) {
+    return s => s.reihen.filter(r => (gross ? r > 10 : r <= 10)).sort((a, b) => a - b).map(r => ({
+      id: String(r), name: r + 'er-Reihe', kurz: 'die ' + r + 'er',
+      facts: range(1, 10).map(f => op + '-' + r + '-' + f)
+    }));
+  }
+  const fest = list => () => list;
+
+  const BEREICHE = [
+    { id: 'k_mal', kat: 'mult', name: 'Kleines 1⋅1', beispiel: '7 ⋅ 3', legacy: 1, einmaleins: 'm', gruppen: reihenGruppen('m', false) },
+    { id: 'g_mal', kat: 'mult', name: 'Grosses 1⋅1', beispiel: '17 ⋅ 8', legacy: 3, einmaleins: 'm', gruppen: reihenGruppen('m', true) },
+    { id: 'k_div', kat: 'div', name: 'Kleines 1⋅1 dividieren', beispiel: '21 : 7', legacy: 2, einmaleins: 'd', gruppen: reihenGruppen('d', false) },
+    { id: 'g_div', kat: 'div', name: 'Grosses 1⋅1 dividieren', beispiel: '136 : 17', legacy: 4, einmaleins: 'd', gruppen: reihenGruppen('d', true) },
+    { id: 'quadrat', kat: 'pot', name: 'Quadratzahlen', beispiel: '13²', gruppen: fest([
+      { id: '1', name: '1² bis 10²', kurz: 'die Quadratzahlen bis 10²', facts: POT('qu', 1, 10) },
+      { id: '2', name: '11² bis 20²', kurz: 'die Quadratzahlen von 11² bis 20²', facts: POT('qu', 11, 20) }]) },
+    { id: 'wurzel', kat: 'pot', name: 'Wurzeln', beispiel: '√169', gruppen: fest([
+      { id: '1', name: '√1 bis √100', kurz: 'die Wurzeln bis √100', facts: POT('wu', 1, 10) },
+      { id: '2', name: '√121 bis √400', kurz: 'die Wurzeln von √121 bis √400', facts: POT('wu', 11, 20) }]) },
+    { id: 'neg_plus', kat: 'neg', name: 'Plus und minus', beispiel: '−7 + 3', tasten: 'extra', gruppen: fest(NEG_PLUS) },
+    { id: 'neg_mal', kat: 'neg', name: 'Mal und geteilt', beispiel: '−7 ⋅ 8', tasten: 'extra', gruppen: fest(NEG_MAL) },
+    { id: 'zehner', kat: 'dez', name: 'Mal und durch 10, 100, 1000', beispiel: '3,7 ⋅ 100', tasten: 'extra', gruppen: fest(ZEHNER) },
+    { id: 'bdp', kat: 'bdp', name: 'Bruch, Dezimalzahl, Prozent', beispiel: '3/4 = ? %', tasten: 'extra', gruppen: fest(BDP) },
+    { id: 'prozent', kat: 'bdp', name: 'Prozentrechnen', beispiel: '25 % von 60', tasten: 'extra', gruppen: fest(PROZENT) },
+    { id: 'prim', kat: 'teil', name: 'Primzahlen', beispiel: 'Ist 91 prim?', tasten: 'janein', gruppen: fest(PRIM) },
+    { id: 'teiler', kat: 'teil', name: 'Teilbarkeit', beispiel: 'Ist 84 durch 3 teilbar?', tasten: 'janein', gruppen: fest(TEILER) },
+    { id: 'laenge', kat: 'masse', name: 'Längen', beispiel: '4,5 km = ? m', tasten: 'extra', gruppen: fest(LAENGE) },
+    { id: 'gewicht', kat: 'masse', name: 'Gewichte', beispiel: '250 g = ? kg', tasten: 'extra', gruppen: fest(GEWICHT) },
+    { id: 'hohl', kat: 'masse', name: 'Hohlmasse', beispiel: '3 dl = ? ml', tasten: 'extra', gruppen: fest(HOHL) },
+    { id: 'zeit', kat: 'masse', name: 'Zeit', beispiel: '1,5 h = ? min', tasten: 'extra', gruppen: fest(ZEIT) }
+  ];
+  const B = {};
+  BEREICHE.forEach(b => { B[b.id] = b; });
+
+  // Mischungen (keine eigene Statistik, nur zum Üben)
+  const MIXE = [
+    { id: 'k_mix', kat: 'mix', name: 'Kleines 1⋅1 gemischt', beispiel: '7 ⋅ 3 und 21 : 7', teile: ['k_mal', 'k_div'] },
+    { id: 'g_mix', kat: 'mix', name: 'Grosses 1⋅1 gemischt', beispiel: '17 ⋅ 8 und 136 : 17', teile: ['g_mal', 'g_div'] }
+  ];
+  const MX = {};
+  MIXE.forEach(m => { MX[m.id] = m; });
+
+  const PREFIX = {
+    qu: 'quadrat', wu: 'wurzel', np: 'neg_plus', nm: 'neg_plus', nx: 'neg_mal', nq: 'neg_mal', zm: 'zehner', zd: 'zehner',
+    bp: 'bdp', bd: 'bdp', dp: 'bdp', pd: 'bdp', pv: 'prozent', ps: 'prozent', pr: 'prim', tb: 'teiler',
+    ul: 'laenge', ug: 'gewicht', uh: 'hohl', uz: 'zeit'
+  };
 
   function withDefaults(s) {
     const out = Object.assign({}, DEFAULT_SETTINGS, s || {});
-    out.stufen = [1, 2, 3, 4]; // alle Stufen sind immer offen, die Schüler:innen wählen selbst
     out.reihen = (out.reihen || []).map(Number);
     out.leichte_reihen = (out.leichte_reihen || []).map(Number);
+    out.bereiche = (Array.isArray(out.bereiche) ? out.bereiche : DEFAULT_SETTINGS.bereiche).filter(id => B[id]);
+    out.zusatz = Object.assign({}, DEFAULT_ZUSATZ, (s && s.zusatz) || {});
+    delete out.stufen;
     return out;
   }
 
   function key(op, reihe, faktor) { return op + '-' + reihe + '-' + faktor; }
 
+  // Nur für 1⋅1-Rechnungen
   function parse(k) {
     const [op, r, f] = k.split('-');
     return { op, reihe: +r, faktor: +f };
   }
 
-  function stufeOf(k) {
-    const x = parse(k);
-    return (x.op === 'm' ? 1 : 2) + (x.reihe > 10 ? 2 : 0);
+  function bereichOf(k) {
+    const p = k.split('-')[0];
+    if (p === 'm' || p === 'd') return (p === 'm' ? (parse(k).reihe > 10 ? 'g_mal' : 'k_mal') : (parse(k).reihe > 10 ? 'g_div' : 'k_div'));
+    return PREFIX[p] || null;
+  }
+  function bereich(id) { return B[id] || null; }
+  function istEinmaleins(k) { const p = k[0]; return (p === 'm' || p === 'd') && k[1] === '-'; }
+
+  // Gruppen eines Bereichs (beim 1⋅1 die Reihen aus den Einstellungen)
+  function gruppen(settings, id) {
+    const s = withDefaults(settings);
+    if (MX[id]) {
+      // Mischung: gleiche Reihe aus beiden Teilen zusammen
+      const a = gruppen(s, MX[id].teile[0]), b = gruppen(s, MX[id].teile[1]);
+      return a.map(g => {
+        const h = b.find(x => x.id === g.id);
+        return { id: g.id, name: g.name + ' (mal und geteilt)', kurz: g.kurz, facts: g.facts.concat(h ? h.facts : []) };
+      });
+    }
+    if (!B[id] || !s.bereiche.includes(id)) return [];
+    return B[id].gruppen(s);
   }
 
-  function stufeFacts(settings, n) {
+  function bereichFacts(settings, id) { return gruppen(settings, id).flatMap(g => g.facts); }
+
+  // Bereiche, die die Lehrperson freigeschaltet hat und die Rechnungen enthalten
+  function aktiveBereiche(settings) {
     const s = withDefaults(settings);
-    if (!s.stufen.includes(n)) return [];
-    const st = STUFEN[n - 1];
-    const reihen = s.reihen.filter(r => (st.gross ? r > 10 : r <= 10));
-    const list = [];
-    for (const r of reihen) for (let f = 1; f <= 10; f++) list.push(key(st.op, r, f));
-    return list;
+    return BEREICHE.filter(b => s.bereiche.includes(b.id) && bereichFacts(s, b.id).length > 0);
   }
+
+  // Alles, was Schüler:innen wählen können: Bereiche und Mischungen
+  function wahlListe(settings) {
+    const akt = aktiveBereiche(settings), ids = akt.map(b => b.id);
+    const mixe = MIXE.filter(m => m.teile.every(t => ids.includes(t)));
+    return akt.concat(mixe).sort((a, b) => KATEGORIEN.findIndex(k => k.id === a.kat) - KATEGORIEN.findIndex(k => k.id === b.kat));
+  }
+  function wahl(id) { return B[id] || MX[id] || null; }
+  // Teil-Bereiche einer Wahl (für die Übersicht)
+  function teile(id) { return MX[id] ? MX[id].teile : [id]; }
 
   function allFacts(settings) {
-    return [1, 2, 3, 4].flatMap(n => stufeFacts(settings, n));
+    return aktiveBereiche(settings).flatMap(b => bereichFacts(settings, b.id));
   }
 
-  function activeStufen(settings) {
-    return STUFEN.filter(st => stufeFacts(settings, st.n).length > 0);
+  function aktiveKategorien(settings) {
+    const akt = aktiveBereiche(settings);
+    return KATEGORIEN.filter(k => akt.some(b => b.kat === k.id)).map(k => Object.assign({}, k, { bereiche: akt.filter(b => b.kat === k.id) }));
   }
 
-  // Text der Aufgabe und richtige Lösung
+  // ---------------- Aufgaben ----------------
+  // Ergebnis: { text, html, sub, einheit, eq, typ: 'zahl' | 'janein', answer, antwort }
+  // eq = true: nach der Aufgabe steht ein «=», die Antwort folgt im Kästchen.
   function question(k, flip) {
-    const { op, reihe, faktor } = parse(k);
-    const p = reihe * faktor;
-    if (op === 'm') return { text: flip ? faktor + ' ⋅ ' + reihe : reihe + ' ⋅ ' + faktor, answer: p };
-    return flip ? { text: p + ' : ' + faktor, answer: reihe } : { text: p + ' : ' + reihe, answer: faktor };
+    const t = k.split('-'), p = t[0];
+    const zahl = (text, answer, o) => Object.assign({ text, typ: 'zahl', answer: rund(answer), antwort: fz(answer), eq: true }, o || {});
+    if (p === 'm' || p === 'd') {
+      const { op, reihe, faktor } = parse(k);
+      const pr = reihe * faktor;
+      if (op === 'm') return zahl(flip ? M(faktor, reihe) : M(reihe, faktor), pr, { eq: false });
+      return flip ? zahl(pr + ' : ' + faktor, reihe, { eq: false }) : zahl(pr + ' : ' + reihe, faktor, { eq: false });
+    }
+    if (p === 'qu') { const n = +t[1]; return zahl(n + '²', n * n); }
+    if (p === 'wu') { const n = +t[1]; return zahl('√' + (n * n), n); }
+    if (p === 'np' || p === 'nm' || p === 'nx' || p === 'nq') {
+      const a = dec(t[1]), b = dec(t[2]);
+      const op = { np: ' + ', nm: ' − ', nx: ' ⋅ ', nq: ' : ' }[p];
+      const erg = p === 'np' ? a + b : p === 'nm' ? a - b : p === 'nx' ? a * b : a / b;
+      return zahl(fz(a) + op + kl(b), erg);
+    }
+    if (p === 'zm' || p === 'zd') {
+      const a = +t[1], b = +t[2];
+      return zahl(fz(a) + (p === 'zm' ? ' ⋅ ' : ' : ') + b, p === 'zm' ? a * b : a / b);
+    }
+    if (p === 'bp' || p === 'bd') {
+      const [z, n] = t[1].split('_').map(Number);
+      return zahl(z + '/' + n, p === 'bp' ? z / n * 100 : z / n,
+        { html: frac(z, n), einheit: p === 'bp' ? '%' : '', sub: p === 'bd' ? 'als Dezimalzahl' : 'in Prozent' });
+    }
+    if (p === 'dp') { const x = +t[1]; return zahl(fz(x), x * 100, { einheit: '%', sub: 'in Prozent' }); }
+    if (p === 'pd') { const x = +t[1]; return zahl(x + ' %', x / 100, { sub: 'als Dezimalzahl' }); }
+    if (p === 'pv') { const a = +t[1], g = +t[2]; return zahl(a + ' % von ' + g, a * g / 100); }
+    if (p === 'ps') { const a = +t[1], g = +t[2]; return zahl(a + ' von ' + g, a / g * 100, { einheit: '%', sub: 'Wie viel Prozent?' }); }
+    if (p === 'pr') {
+      const n = +t[1], ja = istPrim(n);
+      return { text: String(n), sub: 'Ist das eine Primzahl?', typ: 'janein', answer: ja ? 'ja' : 'nein', antwort: ja ? 'Ja' : 'Nein',
+        satz: n + (ja ? ' ist eine Primzahl' : ' ist keine Primzahl'), kurz: n + ' prim?' };
+    }
+    if (p === 'tb') {
+      const d = +t[1], n = +t[2], ja = n % d === 0;
+      return { text: String(n), sub: 'Durch ' + d + ' teilbar?', typ: 'janein', answer: ja ? 'ja' : 'nein', antwort: ja ? 'Ja' : 'Nein',
+        satz: n + (ja ? ' ist durch ' : ' ist nicht durch ') + d + ' teilbar', kurz: n + ' durch ' + d + '?' };
+    }
+    if (EINHEITEN[p]) {
+      const x = +t[1], von = t[2], nach = t[3], E = EINHEITEN[p];
+      const erg = x * E[von] / E[nach];
+      return zahl(fz(x) + ' ' + einheitName(von, x), erg, { einheit: einheitName(nach, rund(erg)) });
+    }
+    return zahl(k, 0);
   }
+
+  function istPrim(n) {
+    if (n < 2) return false;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+    return true;
+  }
+  function kleinsterTeiler(n) { for (let d = 2; d * d <= n; d++) if (n % d === 0) return d; return n; }
 
   function label(k, flip) {
     const q = question(k, flip);
-    return q.text + ' = ' + q.answer;
+    if (q.typ === 'janein') return q.satz;
+    return q.text + ' = ' + q.antwort + (q.einheit ? ' ' + q.einheit : '');
   }
 
-  function shortText(k) { return question(k).text; }
+  function shortText(k) { const q = question(k); return q.kurz || q.text; }
 
-  // Rechentipp für den Offline-Modus: zeigt einen Weg zum Resultat
-  function tipp(k, flip) {
+  // Kurzer Text für eine Kachel in der Übersicht
+  function kachelText(k) {
+    const p = k.split('-')[0], q = question(k);
+    if (p === 'tb') return k.split('-')[2] + ' : ' + k.split('-')[1];
+    if (p === 'pd' || p === 'bd') return q.text + ' → 0,…';
+    if (q.einheit) return q.text + ' → ' + q.einheit;
+    return q.text;
+  }
+
+  // Antwort prüfen; eingabe ist ein Text aus der Tastatur («−», «,» erlaubt) bzw. «ja»/«nein»
+  function zahlAus(s) {
+    s = String(s).replace(/−/g, '-').replace(',', '.');
+    if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
+    return Number(s);
+  }
+  function richtig(eingabe, q) {
+    if (q.typ === 'janein') return eingabe === q.answer;
+    const x = zahlAus(eingabe);
+    return !isNaN(x) && Math.abs(x - q.answer) < 1e-9;
+  }
+
+  // Welche Tasten braucht ein Bereich (bzw. eine Mischung)?
+  function tasten(id) {
+    if (MX[id]) return 'basis';
+    return (B[id] && B[id].tasten) || 'basis';
+  }
+
+  // ---------------- Rechentipps für den Offline-Modus ----------------
+  function tippEinmaleins(k, flip) {
     const { op, reihe, faktor } = parse(k);
     const p = reihe * faktor;
     if (op === 'd') {
       const div = flip ? faktor : reihe, erg = flip ? reihe : faktor;
-      return 'Welche Zahl mal ' + div + ' gibt ' + p + '? ' + tipp('m-' + div + '-' + erg, false).replace(/^Tipp: /, '') ;
+      return 'Welche Zahl mal ' + div + ' gibt ' + p + '? ' + tippEinmaleins('m-' + div + '-' + erg, false);
     }
-    // so wie die Aufgabe angezeigt wurde: a ⋅ b
     const a = flip ? faktor : reihe, b = flip ? reihe : faktor;
-    const M = (x, y) => x + ' ⋅ ' + y;
-    // grosses 1⋅1: die Zahl über 10 zerlegen
     if (a > 10 || b > 10) {
       const g = a > 10 ? a : b, k2 = a > 10 ? b : a, e = g - 10;
       if (k2 === 1) return M(a, b) + ' = ' + p;
@@ -107,7 +433,93 @@
     return M(a, b) + ' = ' + p;
   }
 
-  // Status einer Rechnung für eine Person
+  const STELLEN = { 10: 1, 100: 2, 1000: 3 };
+  const STELLEN_TEXT = { 1: 'eine Stelle', 2: '2 Stellen', 3: '3 Stellen' };
+
+  function tipp(k, flip) {
+    if (istEinmaleins(k)) return tippEinmaleins(k, flip);
+    const t = k.split('-'), p = t[0], q = question(k, flip);
+    if (p === 'qu') {
+      const n = +t[1];
+      if (n <= 10) return n + '² = ' + M(n, n) + ' = ' + n * n;
+      return n + '² = ' + M(n, n) + ' = ' + M(10, n) + ' + ' + M(n - 10, n) + ' = ' + (10 * n) + ' + ' + ((n - 10) * n) + ' = ' + n * n;
+    }
+    if (p === 'wu') { const n = +t[1]; return 'Welche Zahl mal sich selbst gibt ' + n * n + '? ' + M(n, n) + ' = ' + n * n; }
+    if (p === 'np' || p === 'nm') {
+      const a = dec(t[1]), b = dec(t[2]);
+      if (p === 'np' && b < 0) return 'Plus eine negative Zahl heisst minus: ' + fz(a) + ' + ' + kl(b) + ' = ' + fz(a) + ' − ' + fz(-b) + ' = ' + q.antwort;
+      if (p === 'nm' && b < 0) return 'Minus minus wird plus: ' + fz(a) + ' − ' + kl(b) + ' = ' + fz(a) + ' + ' + fz(-b) + ' = ' + q.antwort;
+      const schritt = p === 'np' ? b : -b;
+      return 'Denk an den Zahlenstrahl: Starte bei ' + fz(a) + ' und geh ' + Math.abs(schritt) + (schritt > 0 ? ' nach rechts' : ' nach links') + '. Du landest bei ' + q.antwort + '.';
+    }
+    if (p === 'nx' || p === 'nq') {
+      const a = dec(t[1]), b = dec(t[2]), gleich = (a < 0) === (b < 0);
+      const ohne = Math.abs(a) + (p === 'nx' ? ' ⋅ ' : ' : ') + Math.abs(b) + ' = ' + fz(Math.abs(q.answer));
+      return (gleich ? 'Gleiche Vorzeichen geben plus. ' : 'Verschiedene Vorzeichen geben minus. ') + ohne + ', also ' + q.antwort + '.';
+    }
+    if (p === 'zm' || p === 'zd') {
+      const s = STELLEN[+t[2]];
+      return (p === 'zm' ? 'Mal ' : 'Durch ') + t[2] + ': Das Komma rückt ' + STELLEN_TEXT[s] + ' nach ' + (p === 'zm' ? 'rechts' : 'links') + '. ' + fz(+t[1]) + ' → ' + q.antwort;
+    }
+    if (p === 'bp' || p === 'bd') {
+      const [z, n] = t[1].split('_').map(Number);
+      if (100 % n === 0) {
+        const f = 100 / n, h = z * f;
+        return z + '/' + n + ' = ' + h + '/100 (oben und unten mal ' + f + ')' + (p === 'bp' ? ' = ' + h + ' %' : ' = ' + fz(h / 100));
+      }
+      if (1000 % n === 0) { const f = 1000 / n; return z + '/' + n + ' = ' + (z * f) + '/1000 = ' + fz(z / n); }
+      return z + '/' + n + ' = ' + z + ' : ' + n + ' = ' + q.antwort;
+    }
+    if (p === 'dp') return 'Mal 100 rechnen: ' + fz(+t[1]) + ' ⋅ 100 = ' + q.antwort + ', also ' + q.antwort + ' %';
+    if (p === 'pd') return t[1] + ' % heisst ' + t[1] + '/100, also ' + t[1] + ' : 100 = ' + q.antwort;
+    if (p === 'pv') {
+      const a = +t[1], g = +t[2], z = fz(g / 10);
+      if (a === 10) return '10 % ist ein Zehntel: ' + g + ' : 10 = ' + q.antwort;
+      if (a === 50) return '50 % ist die Hälfte: ' + g + ' : 2 = ' + q.antwort;
+      if (a === 1) return '1 % ist ein Hundertstel: ' + g + ' : 100 = ' + q.antwort;
+      if (a === 25) return '25 % ist ein Viertel: ' + g + ' : 4 = ' + q.antwort;
+      if (a === 20) return '20 % ist ein Fünftel: ' + g + ' : 5 = ' + q.antwort;
+      if (a === 5) return '10 % von ' + g + ' = ' + z + ', 5 % ist die Hälfte davon: ' + q.antwort;
+      if (a === 75) return '75 % sind drei Viertel: ' + g + ' : 4 = ' + fz(g / 4) + ', mal 3 = ' + q.antwort;
+      if (a === 15) return '10 % = ' + z + ', 5 % = ' + fz(g / 20) + ', zusammen ' + q.antwort;
+      if (a === 150) return '100 % = ' + g + ', 50 % = ' + fz(g / 2) + ', zusammen ' + q.antwort;
+      if (a === 200) return '200 % ist das Doppelte: ' + g + ' ⋅ 2 = ' + q.antwort;
+      if (a % 10 === 0) return '10 % von ' + g + ' = ' + z + ', ' + a + ' % = ' + (a / 10) + ' ⋅ ' + z + ' = ' + q.antwort;
+      return a + ' % von ' + g + ' = ' + g + ' : 100 ⋅ ' + a + ' = ' + q.antwort;
+    }
+    if (p === 'ps') {
+      const a = +t[1], g = +t[2], d = ggt(a, g);
+      return a + ' von ' + g + ' = ' + a + '/' + g + (d > 1 ? ' = ' + (a / d) + '/' + (g / d) : '') + ' = ' + q.antwort + ' %';
+    }
+    if (p === 'pr') {
+      const n = +t[1];
+      if (n === 1) return '1 ist keine Primzahl. Eine Primzahl hat genau zwei Teiler: 1 und sich selbst.';
+      if (istPrim(n)) return n + ' hat nur die Teiler 1 und ' + n + ', also ist es eine Primzahl.';
+      const d = kleinsterTeiler(n);
+      return n + ' = ' + M(d, n / d) + ', also ist es keine Primzahl.';
+    }
+    if (p === 'tb') {
+      const d = +t[1], n = +t[2], s = String(n), qs = s.split('').reduce((x, y) => x + +y, 0);
+      const qsText = 'Quersumme ' + s.split('').join(' + ') + ' = ' + qs;
+      const r = { 2: 'Durch 2: Die letzte Ziffer ist gerade (0, 2, 4, 6, 8). Bei ' + n + ' ist sie ' + s.slice(-1) + '.',
+        5: 'Durch 5: Die letzte Ziffer ist 0 oder 5. Bei ' + n + ' ist sie ' + s.slice(-1) + '.',
+        10: 'Durch 10: Die letzte Ziffer ist 0. Bei ' + n + ' ist sie ' + s.slice(-1) + '.',
+        3: 'Durch 3: Die Quersumme ist durch 3 teilbar. ' + qsText + '.',
+        9: 'Durch 9: Die Quersumme ist durch 9 teilbar. ' + qsText + '.',
+        4: 'Durch 4: Die letzten zwei Ziffern sind durch 4 teilbar. Bei ' + n + ' sind es ' + (+s.slice(-2)) + '.',
+        6: 'Durch 6: Die Zahl ist durch 2 und durch 3 teilbar. Gerade? ' + (n % 2 === 0 ? 'Ja' : 'Nein') + '. ' + qsText + '.' };
+      return r[d] + ' → ' + q.antwort;
+    }
+    if (EINHEITEN[p]) {
+      const x = +t[1], von = t[2], nach = t[3], E = EINHEITEN[p];
+      if (E[von] > E[nach]) { const f = E[von] / E[nach]; return '1 ' + einheitName(von, 1) + ' = ' + f + ' ' + nach + ', also ' + fz(x) + ' ⋅ ' + f + ' = ' + q.antwort + ' ' + q.einheit; }
+      const f = E[nach] / E[von];
+      return f + ' ' + von + ' = 1 ' + einheitName(nach, 1) + ', also ' + fz(x) + ' : ' + f + ' = ' + q.antwort + ' ' + q.einheit;
+    }
+    return label(k, flip);
+  }
+
+  // ---------------- Status ----------------
   // none = noch nie, red = zuletzt falsch, orange = noch nicht automatisiert bzw. wackelt, green = sitzt
   // Grün ist «stabil»: erst 2 Fehler hintereinander machen eine grüne Rechnung gelb.
   function istGruen(stat, ziel) {
@@ -146,14 +558,6 @@
     green: 'automatisiert'
   };
 
-  // Anteil automatisiert in einer Stufe (0..1); statsMap: fact -> stat
-  function stufeShare(settings, statsMap, n) {
-    const s = withDefaults(settings);
-    const facts = stufeFacts(s, n);
-    if (!facts.length) return 0;
-    return facts.filter(k => status(statsMap[k], s.ziel) === 'green').length / facts.length;
-  }
-
   // Farbe für Klassenanteil 0..1 (rot > gelb > grün)
   function shareColor(p) {
     const stops = [[0, [248, 113, 113]], [0.5, [251, 191, 36]], [1, [52, 211, 153]]];
@@ -166,6 +570,7 @@
     return 'rgb(' + c.join(',') + ')';
   }
 
+  // ---------------- Zeitlimit ----------------
   // Ist die Rechnung aus einer leichten Reihe (1er, 2er, 5er …)? Gilt nur fürs kleine 1⋅1.
   function istLeicht(k, settings) {
     const s = withDefaults(settings);
@@ -173,18 +578,26 @@
     return reihe <= 10 && (s.leichte_reihen.includes(reihe) || s.leichte_reihen.includes(faktor));
   }
 
-  // Zeitlimit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit (+ Zuschläge, - Abzug leichte Reihen), mindestens 1 Sek.
+  // 1⋅1: Lesezeit + Ziffern ⋅ Tippzeit (+ Zuschläge, − Abzug leichte Reihen), mindestens 1 Sek.
   // Mit Faktor 1 gibt es nichts zu rechnen: keine Zuschläge, dafür der Abzug für die 1er-Reihe.
+  // Andere Bereiche: Lesezeit + Zeichen ⋅ Tippzeit + Denkzeit des Bereichs.
   function zeitlimit(k, settings, flip) {
     const s = withDefaults(settings);
-    const stufe = stufeOf(k);
-    const digits = String(question(k, flip).answer).length;
-    let t = s.lesezeit + digits * s.tippzeit;
-    const { reihe, faktor } = parse(k);
-    if (reihe === 1 || faktor === 1) return Math.max(1, Math.round((t - s.abzug_einer) * 10) / 10);
-    if (stufe >= 3) t += s.zuschlag_gross;
-    if (stufe === 2 || stufe === 4) t += s.zuschlag_division;
-    if (istLeicht(k, s)) t -= s.abzug_leicht;
+    const q = question(k, flip);
+    // Zeichen zum Tippen; mit Minus- und Komma-Taste kommt das «OK» dazu (kein automatisches Abschicken)
+    const zeichen = q.typ === 'janein' ? 1 : q.antwort.length + (tasten(bereichOf(k)) === 'extra' ? 1 : 0);
+    let t = s.lesezeit + zeichen * s.tippzeit;
+    if (istEinmaleins(k)) {
+      const { op, reihe, faktor } = parse(k);
+      if (reihe === 1 || faktor === 1) return Math.max(1, Math.round((t - s.abzug_einer) * 10) / 10);
+      if (reihe > 10) t += s.zuschlag_gross;
+      if (op === 'd') t += s.zuschlag_division;
+      if (istLeicht(k, s)) t -= s.abzug_leicht;
+    } else {
+      const id = bereichOf(k);
+      t += +(s.zusatz[id] || 0);
+      if ((id === 'quadrat' || id === 'wurzel') && +k.split('-')[1] > 10) t += s.zuschlag_gross;
+    }
     return Math.max(1, Math.round(t * 10) / 10);
   }
 
@@ -193,7 +606,9 @@
   }
 
   window.Facts = {
-    DEFAULT_SETTINGS, STUFEN, withDefaults, key, parse, stufeOf, stufeFacts, allFacts, activeStufen,
-    question, label, shortText, tipp, istLeicht, status, istGruen, wackelt, applyAnswer, STATUS_TEXT, stufeShare, shareColor, zeitlimit, escapeHtml
+    DEFAULT_SETTINGS, DEFAULT_ZUSATZ, KATEGORIEN, BEREICHE, MIXE, withDefaults, key, parse, bereichOf, bereich, istEinmaleins,
+    gruppen, bereichFacts, aktiveBereiche, aktiveKategorien, wahlListe, wahl, teile, allFacts,
+    question, label, shortText, kachelText, richtig, zahlAus, tasten, tipp, istLeicht, status, istGruen, wackelt, applyAnswer,
+    STATUS_TEXT, shareColor, zeitlimit, fz, escapeHtml
   };
 })();

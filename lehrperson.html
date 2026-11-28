@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>1⋅1-Trainer: Lehrperson</title>
-  <link rel="stylesheet" href="css/style.css?v=20261128j">
+  <link rel="stylesheet" href="css/style.css?v=20261128k">
 </head>
 <body>
   <header class="topbar">
@@ -62,13 +62,10 @@
         <div id="tab-overview">
           <div class="kpis" id="kpis"></div>
           <div class="card">
-            <div class="row" style="margin-bottom:.75rem">
-              <div class="grow">
-                <h2 style="margin:0">Klassen-Heatmap</h2>
-                <p class="muted small" style="margin:0" id="heat-sub">Farbe = Anteil der Klasse, bei dem die Rechnung automatisiert ist. Fahre über ein Feld für Details.</p>
-              </div>
-              <div class="seg" id="seg-stufe"></div>
-            </div>
+            <h2 style="margin:0">Klassen-Übersicht</h2>
+            <p class="muted small" style="margin:0 0 .6rem" id="heat-sub">Farbe = Anteil der Klasse, bei dem die Rechnung automatisiert ist. Fahre über ein Feld für Details.</p>
+            <div class="seg" id="seg-stufe" style="margin-bottom:.5rem"></div>
+            <div><div class="seg" id="seg-bereich" style="margin-bottom:.75rem"></div></div>
             <div id="class-heatmap"></div>
             <div class="legend">
               <span>niemand <span class="gradient-legend"></span> alle</span>
@@ -112,7 +109,12 @@
             <label for="set-name">Name der Klasse</label>
             <input id="set-name" type="text" maxlength="60">
 
-            <label>Reihen</label>
+            <h3 style="margin-top:1.25rem">Was die Klasse üben kann</h3>
+            <p class="muted small" style="margin:0">Schalte die Bereiche ein, die deine Klasse sehen soll. Ausgeblendete Bereiche verschwinden bei den Schüler:innen, die Ergebnisse bleiben gespeichert. Mit der Denkzeit stellst du ein, wie viel Zeit es zusätzlich zum Lesen und Tippen gibt.</p>
+            <div class="bereich-liste" id="bereich-liste"></div>
+            <p class="muted small">Sind beim kleinen (oder grossen) 1⋅1 «mal» und «dividieren» beide eingeschaltet, gibt es für die Schüler:innen zusätzlich «gemischt».</p>
+
+            <label>Reihen beim 1⋅1</label>
             <div class="row small" style="margin-bottom:.5rem">
               <button type="button" class="secondary" data-preset="klein">Kleines 1⋅1 (1–10)</button>
               <button type="button" class="secondary" data-preset="gross">Grosses 1⋅1 (11–20)</button>
@@ -120,10 +122,10 @@
               <button type="button" class="ghost" data-preset="keine">Keine</button>
             </div>
             <div class="reihen-grid" id="reihen-grid"></div>
-            <p class="muted small" style="margin-top:.4rem">Normalerweise sind alle Reihen dabei. Die Reihen 1 bis 10 gehören zu den Stufen 1 und 2, die Reihen 11 bis 20 zu den Stufen 3 und 4. Jede Reihe wird mit den Faktoren 1 bis 10 geübt.</p>
+            <p class="muted small" style="margin-top:.4rem">Normalerweise sind alle Reihen dabei. Die Reihen 1 bis 10 gehören zum kleinen 1⋅1, die Reihen 11 bis 20 zum grossen 1⋅1. Jede Reihe wird mit den Faktoren 1 bis 10 geübt.</p>
 
             <h3 style="margin-top:1.25rem">Zeitlimit</h3>
-            <p class="muted small" style="margin:0">Zeit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit, dazu die Zuschläge beim grossen 1⋅1 und bei Divisionen.</p>
+            <p class="muted small" style="margin:0">Zeit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit, dazu die Zuschläge beim grossen 1⋅1 und bei Divisionen. Bei den anderen Bereichen kommt die Denkzeit dazu (oben einstellbar), und Minus und Komma zählen als Ziffer.</p>
             <div class="row" style="align-items:flex-start">
               <div class="grow">
                 <label for="set-lese">Lesezeit (Sek.)</label>
@@ -183,12 +185,12 @@
   <div id="print-area"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="js/config.js?v=20261128j"></script>
-  <script src="js/facts.js?v=20261128j"></script>
-  <script src="js/heatmap.js?v=20261128j"></script>
-  <script src="js/kanal.js?v=20261128j"></script>
-  <script src="js/api.js?v=20261128j"></script>
-  <script src="js/musik.js?v=20261128j"></script>
-  <script src="js/lehrperson.js?v=20261128j"></script>
+  <script src="js/config.js?v=20261128k"></script>
+  <script src="js/facts.js?v=20261128k"></script>
+  <script src="js/heatmap.js?v=20261128k"></script>
+  <script src="js/kanal.js?v=20261128k"></script>
+  <script src="js/api.js?v=20261128k"></script>
+  <script src="js/musik.js?v=20261128k"></script>
+  <script src="js/lehrperson.js?v=20261128k"></script>
 </body>
 </html>

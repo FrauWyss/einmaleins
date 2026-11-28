@@ -3,11 +3,12 @@
   const $ = id => document.getElementById(id);
   const esc = Facts.escapeHtml;
   const CODE_KEY = 'einmaleins-code';
-  const STUFE_KEY = 'einmaleins-stufe';
+  const WAHL_KEY = 'einmaleins-wahl';
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
   const state = {
     code: null, me: null, settings: null, stats: {}, sessions: [], kanal: {}, avatar: null,
-    stufe: null, viewStufe: null, round: null, chat: null, chatTimer: null
+    wahl: null, viewBereich: null, round: null, chat: null, chatTimer: null
   };
 
   function fmt(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
@@ -49,7 +50,7 @@
       try { localStorage.setItem(CODE_KEY, state.code); } catch (e) { /* ignorieren */ }
       await loadStats();
       await loadSessions();
-      state.stufe = null;
+      state.wahl = null;
       renderHome();
       show('home');
       if (!state.avatar) openAvatarEditor(true);
@@ -60,7 +61,7 @@
     }
   }
 
-  // Freigeschaltete Stufen können sich ändern: Einstellungen neu laden
+  // Freigeschaltete Bereiche können sich ändern: Einstellungen neu laden
   async function refreshSettings() {
     try {
       const me = await API.studentLogin(state.code);
@@ -116,75 +117,85 @@
     $('hello').textContent = 'Hallo ' + state.me.nickname + '!';
     $('class-name').textContent = 'Klasse ' + state.me.class_name;
 
-    const aktiv = Facts.activeStufen(s);
-    const offen = aktiv.map(st => st.n);
-    // Standard: zuletzt geübte Stufe, sonst die erste freigeschaltete
-    if (!state.stufe) { try { state.stufe = +localStorage.getItem(STUFE_KEY) || null; } catch (e) { /* ignorieren */ } }
-    if (!state.stufe || !offen.includes(state.stufe)) state.stufe = offen[0] || null;
-    if (!state.viewStufe || !offen.includes(state.viewStufe)) state.viewStufe = state.stufe;
+    const liste = Facts.wahlListe(s);
+    // Standard: zuletzt gewählter Bereich, sonst der erste
+    if (!state.wahl) { try { state.wahl = localStorage.getItem(WAHL_KEY) || null; } catch (e) { /* ignorieren */ } }
+    if (!liste.some(w => w.id === state.wahl)) state.wahl = liste.length ? liste[0].id : null;
+    const teile = state.wahl ? Facts.teile(state.wahl) : [];
+    if (!teile.includes(state.viewBereich)) state.viewBereich = teile[0] || null;
 
     let html = '';
-    aktiv.forEach(st => {
-      const facts = Facts.stufeFacts(s, st.n);
-      const c = counts(facts);
-      const info = c.green + ' von ' + facts.length + ' sitzen';
-      html += '<button class="stufe' + (st.n === state.stufe ? ' active' : '') + '" data-stufe="' + st.n + '">' +
-        '<span class="st-n">Stufe ' + st.n + '</span>' +
-        '<span class="st-name">' + esc(st.name) + '</span>' +
-        '<span class="progressbar">' + progressHtml(c, facts.length) + '</span>' +
-        '<span class="st-info">' + info + '</span></button>';
-    });
-    $('stufen').innerHTML = html || '<p class="muted">Deine Lehrperson hat im Moment keine Stufe freigeschaltet.</p>';
+    for (const kat of Facts.KATEGORIEN) {
+      const items = liste.filter(w => w.kat === kat.id);
+      if (!items.length) continue;
+      html += '<div class="kat" data-kat="' + kat.id + '"><div class="kat-name">' + esc(kat.name) + '</div><div class="stufen">';
+      for (const w of items) {
+        const facts = Facts.gruppen(s, w.id).flatMap(g => g.facts);
+        const c = counts(facts);
+        html += '<button class="stufe' + (w.id === state.wahl ? ' active' : '') + '" data-wahl="' + w.id + '" data-kat="' + w.kat + '">' +
+          '<span class="st-name">' + esc(w.name) + '</span>' +
+          '<span class="st-bsp">' + esc(w.beispiel) + '</span>' +
+          '<span class="progressbar">' + progressHtml(c, facts.length) + '</span>' +
+          '<span class="st-info">' + c.green + ' von ' + facts.length + ' sitzen</span></button>';
+      }
+      html += '</div></div>';
+    }
+    $('stufen').innerHTML = html || '<p class="muted">Deine Lehrperson hat im Moment nichts zum Üben freigeschaltet.</p>';
     $('stufen').querySelectorAll('button.stufe').forEach(b => b.addEventListener('click', () => {
-      state.stufe = +b.dataset.stufe;
-      try { localStorage.setItem(STUFE_KEY, state.stufe); } catch (e) { /* ignorieren */ }
-      state.viewStufe = state.stufe;
+      state.wahl = b.dataset.wahl;
+      try { localStorage.setItem(WAHL_KEY, state.wahl); } catch (e) { /* ignorieren */ }
+      state.viewBereich = null;
       renderHome();
     }));
 
-    // Auswahl der Reihe innerhalb der Stufe
+    // Offline: Auswahl einer Gruppe (beim 1⋅1 eine Reihe). Online ist immer alles gemischt.
     const sel = $('sel-reihe');
     const old = sel.value;
-    let opts = '<option value="alle">Alles gemischt (empfohlen)</option>';
-    if (state.stufe) {
-      const st = Facts.STUFEN[state.stufe - 1];
-      const reihen = s.reihen.filter(r => (st.gross ? r > 10 : r <= 10)).sort((a, b) => a - b);
-      for (const r of reihen) opts += '<option value="' + r + '">Nur die ' + r + 'er-Reihe</option>';
-    }
+    let opts = '<option value="alle">Alles, die schwierigen zuerst</option>';
+    if (state.wahl) for (const g of Facts.gruppen(s, state.wahl)) opts += '<option value="' + esc(g.id) + '">Nur ' + esc(g.name) + '</option>';
     sel.innerHTML = opts;
     if ([...sel.options].some(o => o.value === old)) sel.value = old;
-    $('btn-start').disabled = !state.stufe;
-    $('btn-offline').disabled = !state.stufe;
-    if (state.stufe) {
-      const schwer = Facts.stufeFacts(s, state.stufe).filter(k => ['red', 'orange'].includes(Facts.status(state.stats[k], s.ziel))).length;
+    $('btn-start').disabled = !state.wahl;
+    $('btn-offline').disabled = !state.wahl;
+    const w = state.wahl ? Facts.wahl(state.wahl) : null;
+    if (w) {
+      const schwer = poolFor('alle').filter(k => ['red', 'orange'].includes(Facts.status(state.stats[k], s.ziel))).length;
       $('offline-hint').textContent = schwer
-        ? 'Offline übst du in Ruhe deine ' + schwer + ' schwierigen Rechnungen aus Stufe ' + state.stufe + '. Das zählt nicht für grün, es geht aber auch nichts verloren.'
+        ? 'Offline übst du in Ruhe deine ' + schwer + ' schwierigen Rechnungen. Das zählt nicht für grün, es geht aber auch nichts verloren.'
         : 'Offline übst du in Ruhe, ohne Zeit. Das zählt nicht für grün, es geht aber auch nichts verloren.';
-    }
-    $('btn-start').querySelector('.m-sub').textContent = state.stufe
-      ? 'Stufe ' + state.stufe + ', mit Zeit, zählt für grün'
-      : 'live, mit Zeit, zählt für grün';
+    } else $('offline-hint').textContent = '';
+    $('btn-start').querySelector('.m-sub').textContent = w ? 'alles gemischt, mit Zeit' : 'live, mit Zeit, zählt für grün';
 
     // Erklärung (nur aufgeklappt sichtbar)
     const lim = digits => fmt(s.lesezeit + digits * s.tippzeit);
     const leicht = s.leichte_reihen.map(r => r + 'er').join(', ').replace(/, ([^,]*)$/, ' und $1');
+    let zeitText;
+    const erster = teile.length ? Facts.bereich(teile[0]) : null;
+    if (!erster || erster.einmaleins) {
+      zeitText = 'Einstellige Resultate in ' + lim(1) + ' Sek., zweistellige in ' + lim(2) + ' Sek.' +
+        (s.zuschlag_gross ? ' Beim grossen 1⋅1 hast du ' + fmt(s.zuschlag_gross) + ' Sek. mehr.' : '') +
+        (s.zuschlag_division ? ' Beim Dividieren ' + fmt(s.zuschlag_division) + ' Sek. mehr.' : '') +
+        (s.leichte_reihen.length && s.abzug_leicht ? ' Bei den ' + leicht + ' hast du ' + fmt(s.abzug_leicht) + ' Sek. weniger.' : '') +
+        (s.abzug_einer ? ' Mit einer 1 in der Rechnung (1 ⋅ 7, 7 : 7) hast du ' + fmt(Math.max(1, s.lesezeit + s.tippzeit - s.abzug_einer)) + ' Sek.' : '');
+    } else {
+      const zeiten = poolFor('alle').map(k => Facts.zeitlimit(k, s));
+      const mn = Math.min(...zeiten), mx = Math.max(...zeiten);
+      zeitText = 'Bei «' + w.name + '» hast du je nach Rechnung ' + (mn === mx ? fmt(mn) : fmt(mn) + ' bis ' + fmt(mx)) + ' Sek. Längere Resultate bekommen mehr Zeit.' +
+        (Facts.tasten(erster.id) === 'extra' ? ' Hier schickst du deine Antwort mit OK ab.' : '');
+    }
     $('explain-body').innerHTML =
       '<p>Jedes Feld ist eine Rechnung. Die Farbe zeigt, wie gut du sie schon auswendig kannst:</p><ul>' +
       '<li><b>Grün:</b> Sitzt! Du hast sie ' + s.ziel + '-mal hintereinander richtig und schnell gelöst.</li>' +
       '<li><b>Orange:</b> Richtig, aber noch zu langsam oder noch nicht oft genug.</li>' +
       '<li><b>Rot:</b> Beim letzten Mal falsch. Diese Rechnungen kommen öfter dran.</li>' +
       '<li><b>Grau:</b> Noch nicht geübt.</li></ul>' +
-      '<p><b>Wie schnell ist schnell?</b> Einstellige Resultate in ' + lim(1) + ' Sek., zweistellige in ' + lim(2) + ' Sek.' +
-      (s.zuschlag_gross ? ' Beim grossen 1⋅1 hast du ' + fmt(s.zuschlag_gross) + ' Sek. mehr.' : '') +
-      (s.zuschlag_division ? ' Beim Dividieren ' + fmt(s.zuschlag_division) + ' Sek. mehr.' : '') +
-      (s.leichte_reihen.length && s.abzug_leicht ? ' Bei den ' + leicht + ' hast du ' + fmt(s.abzug_leicht) + ' Sek. weniger.' : '') +
-      (s.abzug_einer ? ' Mit einer 1 in der Rechnung (1 ⋅ 7, 7 : 7) hast du ' + fmt(Math.max(1, s.lesezeit + s.tippzeit - s.abzug_einer)) + ' Sek.' : '') +
-      '</p><p>Deine Antwort wird automatisch abgeschickt, sobald du genug Ziffern getippt hast. Nicht zählen, auswendig wissen! 💪</p>';
+      '<p><b>Wie schnell ist schnell?</b> ' + zeitText + '</p>' +
+      '<p><b>Online</b> kommen alle Rechnungen gemischt. So merkst du, ob sie wirklich sitzen. <b>Offline</b> kannst du auch eine einzelne Reihe üben. Nicht zählen, auswendig wissen! 💪</p>';
 
-    // Umschalter für die Übersicht
-    $('seg-stufe').innerHTML = aktiv.map(st => '<button data-stufe="' + st.n + '" class="' + (st.n === state.viewStufe ? 'active' : '') + '">Stufe ' + st.n + '</button>').join('');
+    // Umschalter für die Übersicht (nur bei Mischungen)
+    $('seg-stufe').innerHTML = teile.length > 1 ? teile.map(id => '<button data-b="' + id + '" class="' + (id === state.viewBereich ? 'active' : '') + '">' + esc(Facts.bereich(id).name) + '</button>').join('') : '';
     $('seg-stufe').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      state.viewStufe = +b.dataset.stufe;
+      state.viewBereich = b.dataset.b;
       $('seg-stufe').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
       renderHeatmap();
     }));
@@ -291,11 +302,11 @@
         const c = kanalState();
         const k = Kanal.normKanal(state.kanal);
         let html = '<div class="row"><h2 class="grow" style="margin:0">Upgrades</h2><span class="pt-big">⭐ ' + c.punkte + '</span><button class="ghost" id="shop-close">Schliessen ✕</button></div>' +
-          '<p class="muted small">Du bekommst <b>1 ⭐ für jede komplett grüne Reihe</b>, dazu <b>+1 ⭐</b> fürs Wochenziel (3 Live-Tage) und für jeden neuen Titel. Wähle selbst, was du ausbaust!</p>';
+          '<p class="muted small">Du bekommst <b>1 ⭐ für jede komplett grüne Reihe</b> (bzw. Gruppe), dazu <b>+1 ⭐</b> fürs Wochenziel (3 Live-Tage) und für jeden neuen Titel. Wähle selbst, was du ausbaust!</p>';
         if (c.warnReihen.length) {
-          html += '<div class="shop-warn">⚠️ ' + c.warnReihen.map(w => 'Die ' + w.reihe + 'er-Reihe (Stufe ' + w.stufe + ')').join(', ') +
+          html += '<div class="shop-warn">⚠️ ' + cap(c.warnReihen.map(w => esc(w.text)).join(', ')) +
             (c.warnReihen.length === 1 ? ' wackelt.' : ' wackeln.') +
-            (c.warnUpgrade ? ' Dein letztes Upgrade <b>«' + esc(c.warnUpgrade.name) + '»</b> blinkt rot. Wird in der Reihe noch eine Rechnung gelb, ist es weg. Übe die Reihe, dann ist alles wieder sicher.' : '') + '</div>';
+            (c.warnUpgrade ? ' Dein letztes Upgrade <b>«' + esc(c.warnUpgrade.name) + '»</b> blinkt rot. Wird dort noch eine Rechnung gelb, ist es weg. Übe sie, dann ist alles wieder sicher.' : '') + '</div>';
         }
         html += '<div class="tabs" style="margin-top:.75rem"><button data-tab="setup" class="' + (tab === 'setup' ? 'active' : '') + '">🎙️ Streaming-Setup</button><button data-tab="layout" class="' + (tab === 'layout' ? 'active' : '') + '">🎨 Mein Layout</button></div>';
         if (tab === 'setup') {
@@ -365,16 +376,25 @@
   }
 
   function renderHeatmap() {
-    const n = state.viewStufe;
-    if (!n) { $('home-heatmap').innerHTML = ''; return; }
-    const st = Facts.STUFEN[n - 1];
-    const reihen = state.settings.reihen.filter(r => (st.gross ? r > 10 : r <= 10));
-    Heatmap.render($('home-heatmap'), reihen, st.op, k => {
-      const s = Facts.status(state.stats[k], state.settings.ziel);
-      const { reihe, faktor } = Facts.parse(k);
-      const tip = st.op === 'm' ? Facts.label(k) : Facts.label(k, false) + '<br>' + Facts.label(k, true);
-      return { cls: s, text: reihe * faktor, tip: '<b>' + tip + '</b><br>' + Facts.STATUS_TEXT[s] };
-    });
+    const id = state.viewBereich;
+    const b = id ? Facts.bereich(id) : null;
+    $('view-name').textContent = b && Facts.teile(state.wahl).length < 2 ? b.name : '';
+    if (!b) { $('home-heatmap').innerHTML = ''; return; }
+    const ziel = state.settings.ziel;
+    if (b.einmaleins) {
+      const reihen = Facts.gruppen(state.settings, id).map(g => +g.id);
+      Heatmap.render($('home-heatmap'), reihen, b.einmaleins, k => {
+        const { reihe, faktor } = Facts.parse(k);
+        const tip = b.einmaleins === 'm' ? esc(Facts.label(k)) : esc(Facts.label(k, false)) + '<br>' + esc(Facts.label(k, true));
+        const st = Facts.status(state.stats[k], ziel);
+        return { cls: st, text: reihe * faktor, tip: '<b>' + tip + '</b><br>' + Facts.STATUS_TEXT[st] };
+      });
+    } else {
+      Heatmap.kacheln($('home-heatmap'), Facts.gruppen(state.settings, id), k => {
+        const st = Facts.status(state.stats[k], ziel);
+        return { cls: st, text: Facts.kachelText(k), tip: '<b>' + esc(Facts.label(k)) + '</b><br>' + Facts.STATUS_TEXT[st] };
+      });
+    }
   }
 
   // ---------------- Layout-Upgrades beim Online-Üben ----------------
@@ -445,9 +465,10 @@
   const WEIGHT = { none: 4, red: 7, orange: 3, green: 0.4 };
 
   function poolFor(choice) {
-    const facts = Facts.stufeFacts(state.settings, state.stufe);
-    if (choice === 'alle') return facts;
-    return facts.filter(k => Facts.parse(k).reihe === +choice);
+    const gr = Facts.gruppen(state.settings, state.wahl);
+    if (choice === 'alle') return gr.flatMap(g => g.facts);
+    const g = gr.find(x => x.id === choice);
+    return g ? g.facts : [];
   }
 
   function pick(pool, recent, used) {
@@ -474,15 +495,16 @@
 
   function startRound(offline) {
     offline = offline === true;
-    if (!state.stufe) return;
-    let pool = poolFor($('sel-reihe').value);
+    if (!state.wahl) return;
+    // Online immer alles gemischt, offline nach Wahl
+    let pool = poolFor(offline ? $('sel-reihe').value : 'alle');
     if (!pool.length) return;
     if (offline) pool = offlinePool(pool);
     state.lastOffline = offline;
     $('offline-badge').classList.toggle('hidden', !offline);
     document.querySelector('.card.play').classList.toggle('offline', offline);
     state.round = {
-      offline, pool, stufe: state.stufe, n: state.settings.aufgaben_pro_runde, i: 0, results: [], recent: [], used: {},
+      offline, pool, wahl: state.wahl, n: state.settings.aufgaben_pro_runde, i: 0, results: [], recent: [], used: {},
       retry: [], current: null, input: '', t0: 0, locked: false, correcting: false, timerId: null,
       greenBefore: new Set(Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green')),
       kanalBefore: kanalState()
@@ -503,13 +525,18 @@
     else k = pick(R.pool, R.recent, R.used);
     R.recent = [k].concat(R.recent).slice(0, 2);
     R.used[k] = (R.used[k] || 0) + 1;
-    const flip = Math.random() < 0.5;
+    const flip = Facts.istEinmaleins(k) && Math.random() < 0.5;
     const q = Facts.question(k, flip);
-    R.current = { fact: k, flip, q, limit: Facts.zeitlimit(k, state.settings, flip) };
+    const mode = q.typ === 'janein' ? 'janein' : Facts.tasten(Facts.bereichOf(k));
+    R.current = { fact: k, flip, q, mode, limit: Facts.zeitlimit(k, state.settings, flip) };
     R.input = '';
     R.locked = false;
     R.correcting = false;
-    $('question').textContent = q.text;
+    setKeypad(mode);
+    $('question').innerHTML = (q.html || esc(q.text)) + (q.eq ? ' =' : '');
+    $('question').classList.toggle('lang', q.text.length > 8);
+    $('question-sub').textContent = q.sub || '';
+    $('answer-unit').textContent = q.einheit || '';
     $('answer-box').textContent = '';
     $('answer-box').className = 'answer-box';
     $('feedback').textContent = '';
@@ -545,15 +572,41 @@
     bar.style.transform = w === 'none' ? 'scaleX(1)' : w;
   }
 
+  // Tastatur: basis = Ziffern; extra = mit Minus und Komma (Abschicken mit OK); janein = zwei Knöpfe
+  function setKeypad(mode) {
+    const kp = $('keypad');
+    if (kp.dataset.mode === mode) return;
+    kp.dataset.mode = mode;
+    const B = (k, t, cls) => '<button data-k="' + k + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + t + '</button>';
+    if (mode === 'janein') kp.innerHTML = B('ja', 'Ja', 'jn ja') + B('nein', 'Nein', 'jn nein');
+    else if (mode === 'extra') kp.innerHTML = B(7, 7) + B(8, 8) + B(9, 9) + B('del', '⌫', 'sym') + B(4, 4) + B(5, 5) + B(6, 6) + B('neg', '−', 'sym') +
+      B(1, 1) + B(2, 2) + B(3, 3) + B('komma', ',', 'sym') + B(0, 0, 'wide') + B('ok', 'OK', 'ok wide');
+    else kp.innerHTML = B(7, 7) + B(8, 8) + B(9, 9) + B(4, 4) + B(5, 5) + B(6, 6) + B(1, 1) + B(2, 2) + B(3, 3) + B('del', '⌫') + B(0, 0) + B('ok', 'OK', 'ok');
+  }
+
+  function showInput() {
+    const R = state.round;
+    $('answer-box').textContent = R.input === 'ja' ? 'Ja' : R.input === 'nein' ? 'Nein' : R.input;
+  }
+
   function press(k) {
     const R = state.round;
     if (!R || R.locked) return;
+    const mode = R.current.mode;
+    if (k === 'ja' || k === 'nein') {
+      if (mode !== 'janein') return;
+      R.input = k; showInput();
+      return R.correcting ? checkCorrection() : submitAnswer();
+    }
+    if (mode === 'janein') return;
     if (k === 'del') R.input = R.input.slice(0, -1);
     else if (k === 'ok') return R.correcting ? checkCorrection() : submitAnswer();
-    else if (R.input.length < 4) R.input += k;
-    $('answer-box').textContent = R.input;
-    // automatisch abschicken, sobald so viele Ziffern wie im Resultat getippt sind
-    if (k !== 'del' && R.input.length >= String(R.current.q.answer).length) {
+    else if (k === 'neg') { if (mode !== 'extra') return; R.input = R.input[0] === '−' ? R.input.slice(1) : '−' + R.input; }
+    else if (k === 'komma') { if (mode !== 'extra' || R.input.includes(',')) return; R.input += (R.input === '' || R.input === '−' ? '0,' : ','); }
+    else if (R.input.length < 8) R.input += k;
+    showInput();
+    // Nur Ziffern-Tastatur: automatisch abschicken, sobald so viele Ziffern wie im Resultat getippt sind
+    if (mode === 'basis' && k !== 'del' && R.input.length >= R.current.q.antwort.length) {
       if (R.correcting) checkCorrection(); else submitAnswer();
     }
   }
@@ -562,11 +615,11 @@
   function checkCorrection() {
     const R = state.round;
     if (!R.input) return;
-    if (+R.input === R.current.q.answer) {
+    if (Facts.richtig(R.input, R.current.q)) {
       R.correcting = false;
       R.locked = true;
       $('answer-box').className = 'answer-box ok';
-      $('feedback').textContent = '✓ Genau, ' + R.current.q.text + ' = ' + R.current.q.answer;
+      $('feedback').textContent = '✓ Genau, ' + Facts.label(R.current.fact, R.current.flip);
       setTimeout(nextQuestion, 700);
     } else {
       R.input = '';
@@ -582,11 +635,11 @@
     R.locked = true;
     if (!R.offline) stopTimer();
     const ms = Math.round(performance.now() - R.t0);
-    const correct = +R.input === R.current.q.answer;
+    const correct = Facts.richtig(R.input, R.current.q);
     const limit = R.current.limit;
     // offline zählt jede richtige Antwort, Zeit spielt keine Rolle
     const fast = correct && (R.offline || ms <= limit * 1000);
-    R.results.push({ fact: R.current.fact, flip: R.current.flip, correct, ms, fast });
+    R.results.push({ fact: R.current.fact, flip: R.current.flip, correct, ms, fast, limit });
 
     // lokale Statistik sofort nachführen (Server rechnet gleich); offline wird nichts verändert
     if (!R.offline) {
@@ -619,7 +672,9 @@
       R.input = '';
       box.textContent = '';
       box.className = 'answer-box wrong';
-      $('feedback').innerHTML = '✗ Richtig ist <b>' + esc(R.current.q.text + ' = ' + R.current.q.answer) + '</b>. Tippe es ein.';
+      $('feedback').innerHTML = R.current.q.typ === 'janein'
+        ? '✗ Richtig ist: <b>' + esc(R.current.q.satz) + '</b>. Tippe «' + R.current.q.antwort + '».'
+        : '✗ Richtig ist <b>' + esc(Facts.label(R.current.fact, R.current.flip)) + '</b>. Tippe es ein.';
       if (R.offline) {
         // Rechentipp zeigen und die Rechnung früher wiederholen
         const t = document.createElement('div');
@@ -677,7 +732,7 @@
     $('recap').innerHTML = '';
     if (R.results.length) {
       try {
-        await API.studentSubmit(state.code, R.results.map(r => ({ fact: r.fact, flip: r.flip, correct: r.correct, ms: r.ms })));
+        await API.studentSubmit(state.code, R.results.map(r => ({ fact: r.fact, flip: r.flip, correct: r.correct, ms: r.ms, limit: r.limit })));
         await loadStats();
         await loadSessions();
       } catch (e) {
@@ -697,10 +752,10 @@
       '<div class="grow"><div class="muted small">@' + esc(Kanal.kanalName(state.me.nickname)) + ', Stream-Recap</div>' +
       '<b class="big ' + (diff >= 0 ? 'plus' : 'minus') + '">' + (diff >= 0 ? '+' : '−') + Kanal.fmtFollower(Math.abs(diff)) + ' Follower</b>' +
       (c1.titel !== c0.titel ? '<div>🎉 Du bist jetzt <b>' + esc(c1.titel) + '</b>!</div>' : '') +
-      plus.map(e => '<div>⭐ +1 Upgrade-Punkt: ' + (e.typ === 'punkt' ? 'die ' + e.reihe + 'er-Reihe (Stufe ' + e.stufe + ') ist komplett grün!' : esc(e.grund)) + '</div>').join('') +
+      plus.map(e => '<div>⭐ +1 Upgrade-Punkt: ' + (e.typ === 'punkt' ? esc(cap(e.text)) + ' ist komplett grün!' : esc(e.grund)) + '</div>').join('') +
       (plus.length ? '<div class="small muted">Im 🛒 Upgrade-Shop kannst du die Punkte ausgeben.</div>' : '') +
       verlust.map(e => '<div class="minus">💥 ' + (e.upgrade ? '«' + esc(e.upgrade) + '» ist weg' : e.punkt ? '1 Upgrade-Punkt ist weg' : 'Die Reihe ist nicht mehr grün') +
-        ', weil die ' + e.reihe + 'er-Reihe (Stufe ' + e.stufe + ') wackelt. Mach sie wieder grün, dann bekommst du den Punkt zurück 💜</div>').join('') +
+        ', weil ' + esc(e.text) + ' wackelt. Mach sie wieder grün, dann bekommst du den Punkt zurück 💜</div>').join('') +
       (!verlust.length && c1.warnUpgrade ? '<div class="small" style="color:#fca5a5">⚠️ «' + esc(c1.warnUpgrade.name) + '» blinkt rot: Eine Reihe wackelt. Übe sie, sonst ist es weg.</div>' : '') +
       (diff === 0 && !plus.length && !verlust.length ? '<div class="small muted">Alles grün gehalten, deine Community bleibt dir treu 💜 Neue Follower gibt es für neue grüne Rechnungen.</div>' : '') +
       '</div>';
@@ -787,6 +842,10 @@
   document.addEventListener('keydown', e => {
     if (!state.round || $('view-play').classList.contains('hidden')) return;
     if (/^[0-9]$/.test(e.key)) press(e.key);
+    else if (e.key === '-') press('neg');
+    else if (e.key === ',' || e.key === '.') press('komma');
+    else if (e.key === 'j') press('ja');
+    else if (e.key === 'n') press('nein');
     else if (e.key === 'Backspace') press('del');
     else if (e.key === 'Enter') press('ok');
     else return;

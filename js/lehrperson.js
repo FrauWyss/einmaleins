@@ -32,7 +32,7 @@
 
   const state = {
     classes: [], cls: null, students: [], stats: [], sessions: [],
-    byStudent: {}, viewStufe: null, tab: 'overview', signUp: false
+    byStudent: {}, viewKat: null, viewBereich: null, tab: 'overview', signUp: false
   };
 
   // ---------------- Anmeldung ----------------
@@ -137,13 +137,13 @@
     const set = state.cls.settings;
     const mine = state.byStudent[s.id] || {};
     const facts = Facts.allFacts(set);
-    const res = { green: 0, total: facts.length, red: [], stufen: {} };
-    for (const st of Facts.activeStufen(set)) res.stufen[st.n] = { g: 0, t: 0 };
+    const res = { green: 0, total: facts.length, red: [], kats: {} };
+    for (const kat of Facts.aktiveKategorien(set)) res.kats[kat.id] = { g: 0, t: 0, b: {} };
     for (const k of facts) {
       const st = Facts.status(mine[k], set.ziel);
-      const n = Facts.stufeOf(k);
-      res.stufen[n].t++;
-      if (st === 'green') { res.green++; res.stufen[n].g++; }
+      const bid = Facts.bereichOf(k), x = res.kats[Facts.bereich(bid).kat];
+      x.t++; x.b[bid] = x.b[bid] || { g: 0, t: 0 }; x.b[bid].t++;
+      if (st === 'green') { res.green++; x.g++; x.b[bid].g++; }
       if (st === 'red') res.red.push(k);
     }
     const sess = state.sessions.filter(x => x.student_id === s.id);
@@ -178,18 +178,44 @@
 
   // Tooltip-Titel: bei Divisionen beide Richtungen
   function tipTitle(k) {
-    return Facts.parse(k).op === 'm' ? Facts.label(k) : Facts.label(k, false) + '<br>' + Facts.label(k, true);
+    if (!Facts.istEinmaleins(k) || Facts.parse(k).op === 'm') return esc(Facts.label(k));
+    return esc(Facts.label(k, false)) + '<br>' + esc(Facts.label(k, true));
   }
 
-  function stufeReihen(set, n) {
-    const st = Facts.STUFEN[n - 1];
-    return set.reihen.filter(r => (st.gross ? r > 10 : r <= 10));
+  // Übersicht eines Bereichs: 1⋅1 als Tabelle, alles andere als Kacheln
+  function bereichMap(container, set, id, cell) {
+    const b = Facts.bereich(id);
+    if (b.einmaleins) {
+      Heatmap.render(container, Facts.gruppen(set, id).map(g => +g.id), b.einmaleins, k => {
+        const { reihe, faktor } = Facts.parse(k);
+        return Object.assign({ text: reihe * faktor }, cell(k));
+      });
+    } else {
+      Heatmap.kacheln(container, Facts.gruppen(set, id), k => Object.assign({ text: Facts.kachelText(k) }, cell(k)));
+    }
+  }
+
+  // Umschalter Kategorie und Bereich; ruft draw(bereichId) auf
+  function bereichWahl(segKat, segB, set, cur, draw) {
+    const kats = Facts.aktiveKategorien(set);
+    if (!kats.length) { segKat.innerHTML = ''; segB.innerHTML = ''; return null; }
+    let kat = kats.find(k => k.bereiche.some(b => b.id === cur)) || kats[0];
+    let bid = kat.bereiche.some(b => b.id === cur) ? cur : kat.bereiche[0].id;
+    const render = () => {
+      segKat.innerHTML = kats.map(k => '<button data-kat="' + k.id + '" class="' + (k.id === kat.id ? 'active' : '') + '">' + esc(k.name) + '</button>').join('');
+      segB.innerHTML = kat.bereiche.length > 1 ? kat.bereiche.map(b => '<button data-b="' + b.id + '" class="' + (b.id === bid ? 'active' : '') + '">' + esc(b.name) + '</button>').join('') : '';
+      segKat.querySelectorAll('button').forEach(x => x.addEventListener('click', () => { kat = kats.find(k => k.id === x.dataset.kat); bid = kat.bereiche[0].id; render(); }));
+      segB.querySelectorAll('button').forEach(x => x.addEventListener('click', () => { bid = x.dataset.b; render(); }));
+      draw(bid);
+    };
+    render();
+    return bid;
   }
 
   function renderOverview() {
     const set = state.cls.settings;
     const n = state.students.length;
-    const aktiv = Facts.activeStufen(set);
+    const kats = Facts.aktiveKategorien(set);
     const sums = state.students.map(studentSummary);
     const totalGreen = sums.reduce((a, s) => a + s.green, 0);
     const totalFacts = sums.reduce((a, s) => a + s.total, 0);
@@ -202,23 +228,21 @@
       kpi(pct(totalGreen, totalFacts) + ' %', 'aller Rechnungen automatisiert') +
       kpi(roundsWeek, 'Runden in den letzten 7 Tagen');
 
-    // Heatmap pro Stufe
-    if (!aktiv.some(st => st.n === state.viewStufe)) state.viewStufe = aktiv.length ? aktiv[0].n : null;
-    $('seg-stufe').innerHTML = aktiv.map(st => '<button data-stufe="' + st.n + '" title="' + esc(st.name) + '" class="' + (st.n === state.viewStufe ? 'active' : '') + '">Stufe ' + st.n + '</button>').join('');
-    $('seg-stufe').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { state.viewStufe = +b.dataset.stufe; renderOverview(); }));
-    if (state.viewStufe) {
-      const st = Facts.STUFEN[state.viewStufe - 1];
-      $('heat-sub').textContent = 'Stufe ' + st.n + ', ' + st.name + ' (' + st.beispiel + '). Farbe = Anteil der Klasse, bei dem die Rechnung automatisiert ist. Fahre über ein Feld für Details.';
-      Heatmap.render($('class-heatmap'), stufeReihen(set, st.n), st.op, k => {
-        const { reihe, faktor } = Facts.parse(k);
+    // Übersicht pro Bereich
+    const drawClass = id => {
+      state.viewBereich = id;
+      const b = Facts.bereich(id);
+      $('heat-sub').textContent = b.name + ' (' + b.beispiel + '). Farbe = Anteil der Klasse, bei dem die Rechnung automatisiert ist. Fahre über ein Feld für Details.';
+      bereichMap($('class-heatmap'), set, id, k => {
         const info = factClassInfo(k);
-        if (!n || !info.seen) return { cls: 'none', text: reihe * faktor, tip: '<b>' + tipTitle(k) + '</b><br>noch von niemandem geübt' };
+        if (!n || !info.seen) return { cls: 'none', tip: '<b>' + tipTitle(k) + '</b><br>noch von niemandem geübt' };
         let tip = '<b>' + tipTitle(k) + '</b><br>automatisiert: ' + info.green + ' von ' + n;
         if (info.red.length) tip += '<br>zuletzt falsch: ' + esc(info.red.slice(0, 8).join(', ')) + (info.red.length > 8 ? ' …' : '');
-        return { style: 'background:' + Facts.shareColor(info.green / n), text: reihe * faktor, tip };
+        return { style: 'background:' + Facts.shareColor(info.green / n), tip };
       });
-    } else {
-      $('class-heatmap').innerHTML = '<p class="muted">Keine Stufe freigeschaltet. Siehe Einstellungen.</p>';
+    };
+    if (!bereichWahl($('seg-stufe'), $('seg-bereich'), set, state.viewBereich, drawClass)) {
+      $('class-heatmap').innerHTML = '<p class="muted">Kein Bereich freigeschaltet. Siehe Einstellungen.</p>';
     }
 
     // Schwierigste Rechnungen (nur unter denen, die schon geübt wurden)
@@ -226,13 +250,13 @@
     all.sort((a, b) => (a.green / a.seen) - (b.green / b.seen) || b.red.length - a.red.length);
     const hard = all.slice(0, 10);
     $('hardest').innerHTML = hard.length
-      ? '<table class="list"><tr><th>Rechnung</th><th>Stufe</th><th>automatisiert</th><th>zuletzt falsch</th></tr>' +
-        hard.map(x => '<tr><td><b>' + esc(Facts.label(x.k)) + '</b></td><td>' + Facts.stufeOf(x.k) + '</td><td>' + bar(x.green, x.seen) + x.green + ' von ' + x.seen + '</td><td class="small">' + esc(x.red.join(', ')) + '</td></tr>').join('') +
+      ? '<table class="list"><tr><th>Rechnung</th><th>Bereich</th><th>automatisiert</th><th>zuletzt falsch</th></tr>' +
+        hard.map(x => '<tr><td><b>' + esc(Facts.label(x.k)) + '</b></td><td class="small">' + esc(Facts.bereich(Facts.bereichOf(x.k)).name) + '</td><td>' + bar(x.green, x.seen) + x.green + ' von ' + x.seen + '</td><td class="small">' + esc(x.red.join(', ')) + '</td></tr>').join('') +
         '</table><p class="muted small">«von» zählt nur Schüler:innen, die die Rechnung schon geübt haben.</p>'
       : '<p class="muted">Noch keine Daten. Sobald die Klasse übt, siehst du hier, welche Rechnungen am meisten Mühe machen.</p>';
 
     // Tabelle
-    let html = '<tr><th>Name</th><th>Kanal</th>' + aktiv.map(st => '<th title="' + esc(st.name) + '">Stufe ' + st.n + '</th>').join('') +
+    let html = '<tr><th>Name</th><th>Kanal</th>' + kats.map(k => '<th title="' + esc(k.bereiche.map(b => b.name).join(', ')) + '">' + esc(k.name) + '</th>').join('') +
       '<th>Runden</th><th>zuletzt aktiv</th><th>zuletzt falsch</th></tr>';
     const rows = state.students.map((s, i) => ({ s, sum: sums[i] }));
     rows.sort((a, b) => a.sum.green - b.sum.green);
@@ -240,12 +264,12 @@
       html += '<tr class="click" data-id="' + s.id + '"><td style="white-space:nowrap"><span class="mini-av">' + Kanal.avatarHead(s.avatar || Kanal.DEFAULT_AVATAR) + '</span><b>' + esc(s.nickname) + '</b></td>' +
         '<td style="white-space:nowrap"><b>' + Kanal.fmtFollower(sum.kanal.followers) + '</b> <span class="muted small">' + esc(sum.kanal.titel) + '</span>' +
           '<br><span class="small">⭐ ' + sum.kanal.punkte + (sum.kanal.warnReihen.length ? ' <span style="color:var(--orange)">⚠️ ' + sum.kanal.warnReihen.length + ' wackelt</span>' : '') + '</span></td>' +
-        aktiv.map(st => { const x = sum.stufen[st.n]; return '<td style="white-space:nowrap">' + bar(x.g, x.t) + pct(x.g, x.t) + ' %</td>'; }).join('') +
+        kats.map(k => { const x = sum.kats[k.id]; const t = k.bereiche.map(b => b.name + ': ' + pct((x.b[b.id] || {}).g, (x.b[b.id] || {}).t) + ' %').join(', '); return '<td style="white-space:nowrap" title="' + esc(t) + '">' + bar(x.g, x.t) + pct(x.g, x.t) + ' %</td>'; }).join('') +
         '<td style="white-space:nowrap">' + sum.rounds + (sum.week ? ' <span class="muted small">(' + sum.week + ' diese Woche)</span>' : '') + '</td>' +
         '<td>' + ago(s.last_active) + '</td>' +
         '<td>' + sum.red.slice(0, 4).map(k => '<span class="chip">' + esc(Facts.shortText(k)) + '</span>').join('') + (sum.red.length > 4 ? ' <span class="muted small">+' + (sum.red.length - 4) + '</span>' : '') + '</td></tr>';
     }
-    if (!n) html += '<tr><td colspan="10" class="muted">Noch keine Schüler:innen. Erfasse sie im Tab «Schüler:innen».</td></tr>';
+    if (!n) html += '<tr><td colspan="' + (6 + kats.length) + '" class="muted">Noch keine Schüler:innen. Erfasse sie im Tab «Schüler:innen».</td></tr>';
     $('tbl-overview').innerHTML = html;
     $('tbl-overview').querySelectorAll('tr.click').forEach(tr => tr.addEventListener('click', () => openStudent(tr.dataset.id)));
   }
@@ -259,40 +283,35 @@
     const set = state.cls.settings;
     const mine = state.byStudent[id] || {};
     const sum = studentSummary(s);
-    const aktiv = Facts.activeStufen(set);
     const bg = document.createElement('div');
     bg.className = 'modal-bg';
     bg.innerHTML = '<div class="modal"><div class="row"><h2 class="grow" style="margin:0">' + esc(s.nickname) + '</h2>' +
-      '<div class="seg" id="m-seg">' + aktiv.map(st => '<button data-stufe="' + st.n + '">Stufe ' + st.n + '</button>').join('') + '</div>' +
       '<button class="ghost" id="m-close">Schliessen ✕</button></div>' +
+      '<div class="row" style="margin:.5rem 0"><div class="seg" id="m-seg"></div><div class="seg" id="m-segb"></div></div>' +
       '<p class="muted">' + sum.green + ' von ' + sum.total + ' Rechnungen automatisiert, ' + sum.rounds + ' Runden, zuletzt aktiv: ' + ago(s.last_active) + '</p>' +
       '<div class="m-grid"><div><p class="small" id="m-title" style="font-weight:600"></p>' +
       '<div id="m-heat"></div>' +
       '<div class="legend"><span><i style="background:var(--green)"></i>sitzt</span><span><i style="background:var(--orange)"></i>richtig, aber noch nicht automatisiert</span><span><i style="background:var(--red)"></i>zuletzt falsch</span><span><i style="background:var(--none)"></i>noch nicht geübt</span></div></div>' +
       '<div><div id="m-phone"></div><p class="small muted" style="text-align:center;margin-top:.5rem">Live-Tage diese Woche: <b>' + sum.kanal.wocheTage + '</b>, Upgrade-Punkte: <b>' + sum.kanal.punkte + '</b> (' + Kanal.normKanal(s.kanal).kaeufe.length + ' Upgrades gekauft)' +
-        (sum.kanal.warnReihen.length ? '<br><span style="color:var(--orange)">⚠️ Wackelt: ' + sum.kanal.warnReihen.map(w => w.reihe + 'er (Stufe ' + w.stufe + ')').join(', ') + '</span>' : '') + '</p></div></div></div>';
+        (sum.kanal.warnReihen.length ? '<br><span style="color:var(--orange)">⚠️ Wackelt: ' + esc(sum.kanal.warnReihen.map(w => w.text).join(', ')) + '</span>' : '') + '</p></div></div></div>';
     document.body.appendChild(bg);
-    const draw = n => {
-      const st = Facts.STUFEN[n - 1];
-      bg.querySelectorAll('#m-seg button').forEach(x => x.classList.toggle('active', +x.dataset.stufe === n));
-      bg.querySelector('#m-title').textContent = 'Stufe ' + st.n + ', ' + st.name;
-      Heatmap.render(bg.querySelector('#m-heat'), stufeReihen(set, n), st.op, k => {
+    const draw = id => {
+      bg.querySelector('#m-title').textContent = Facts.bereich(id).name;
+      bereichMap(bg.querySelector('#m-heat'), set, id, k => {
         const f = mine[k];
         const stt = Facts.status(f, set.ziel);
-        const { reihe, faktor } = Facts.parse(k);
         let tip = '<b>' + tipTitle(k) + '</b><br>' + Facts.STATUS_TEXT[stt];
         if (f && f.attempts) tip += '<br>' + f.correct + ' von ' + f.attempts + ' richtig, ' + f.fast + '-mal schnell<br>zuletzt ' + String((f.last_ms / 1000).toFixed(1)).replace('.', ',') + ' Sek.';
-        return { cls: stt, text: reihe * faktor, tip };
+        return { cls: stt, tip };
       });
     };
-    if (aktiv.length) draw(aktiv[0].n);
+    bereichWahl(bg.querySelector('#m-seg'), bg.querySelector('#m-segb'), set, state.viewBereich, draw);
     Kanal.phone(bg.querySelector('#m-phone'), {
       nickname: s.nickname, followers: sum.kanal.followers, viewers: sum.kanal.viewers, live: sum.kanal.live,
       owned: sum.kanal.owned, warn: sum.kanal.warn, led: (s.kanal || {}).led, avatar: s.avatar || Kanal.DEFAULT_AVATAR,
       banner: sum.kanal.warnUpgrade ? '⚠️ «' + sum.kanal.warnUpgrade.name + '» ist in Gefahr' : null,
       chat: Kanal.startChat(sum.kanal)
     });
-    bg.querySelectorAll('#m-seg button').forEach(b => b.addEventListener('click', () => draw(+b.dataset.stufe)));
     const close = () => { bg.remove(); document.querySelectorAll('.tooltip').forEach(t => t.classList.add('hidden')); };
     bg.querySelector('#m-close').addEventListener('click', close);
     bg.addEventListener('click', e => { if (e.target === bg) close(); });
@@ -533,10 +552,61 @@
     const s = { lesezeit: num('set-lese'), tippzeit: num('set-tipp'), zuschlag_gross: num('set-zuschlag'), zuschlag_division: num('set-zdiv'), leichte_reihen: draftLeicht, abzug_leicht: num('set-abzug'), abzug_einer: num('set-einer') };
     const f = x => String(Math.round(x * 10) / 10).replace('.', ',') + ' Sek.';
     const ex = (k, flip) => Facts.label(k, flip) + ' → <b>' + f(Facts.zeitlimit(k, s, flip)) + '</b>';
-    $('zeit-preview').innerHTML = 'Beispiele: Stufe 1: ' + ex('m-1-7') + ', ' + ex('m-1-10') + ', ' + ex('m-2-4') + ', ' + ex('m-5-3') + ', ' + ex('m-3-3') + ', ' + ex('m-7-8') +
-      '<br>Stufe 2: ' + ex('d-7-1') + ', ' + ex('d-7-1', true) + ', ' + ex('d-7-8') + ', ' + ex('d-7-10') +
-      '<br>Stufe 3: ' + ex('m-17-1') + ', ' + ex('m-12-4') + ', ' + ex('m-17-8') +
-      '<br>Stufe 4: ' + ex('d-17-8') + ', ' + ex('d-17-8', true);
+    $('zeit-preview').innerHTML = 'Beispiele: Kleines 1⋅1: ' + ex('m-1-7') + ', ' + ex('m-1-10') + ', ' + ex('m-2-4') + ', ' + ex('m-5-3') + ', ' + ex('m-3-3') + ', ' + ex('m-7-8') +
+      '<br>Kleines 1⋅1 dividieren: ' + ex('d-7-1') + ', ' + ex('d-7-1', true) + ', ' + ex('d-7-8') + ', ' + ex('d-7-10') +
+      '<br>Grosses 1⋅1: ' + ex('m-17-1') + ', ' + ex('m-12-4') + ', ' + ex('m-17-8') +
+      '<br>Grosses 1⋅1 dividieren: ' + ex('d-17-8') + ', ' + ex('d-17-8', true);
+    drawBereichZeiten();
+  }
+
+  // ---------------- Bereiche freischalten ----------------
+  let draftBereiche = [], draftZusatz = {};
+  function draftSettings() {
+    const num = id => { const v = parseFloat($(id).value); return isNaN(v) ? 0 : v; };
+    return Facts.withDefaults(Object.assign({}, state.cls.settings, {
+      lesezeit: num('set-lese'), tippzeit: num('set-tipp'), zuschlag_gross: num('set-zuschlag'),
+      bereiche: Facts.BEREICHE.map(b => b.id), zusatz: draftZusatz
+    }));
+  }
+  function zeitSpanne(id) {
+    const s = draftSettings();
+    const z = Facts.bereichFacts(s, id).map(k => Facts.zeitlimit(k, s));
+    const f = x => String(Math.round(x * 10) / 10).replace('.', ',');
+    if (!z.length) return '';
+    const mn = Math.min(...z), mx = Math.max(...z);
+    return mn === mx ? f(mn) + ' Sek.' : f(mn) + ' bis ' + f(mx) + ' Sek.';
+  }
+  function drawBereichZeiten() {
+    document.querySelectorAll('#bereich-liste [data-spanne]').forEach(el => { el.textContent = '→ ' + zeitSpanne(el.dataset.spanne); });
+  }
+  function drawBereiche() {
+    let html = '';
+    for (const kat of Facts.KATEGORIEN) {
+      const list = Facts.BEREICHE.filter(b => b.kat === kat.id);
+      if (!list.length) continue;
+      html += '<div><div class="b-kat-name">' + esc(kat.name) + '</div>';
+      for (const b of list) {
+        const on = draftBereiche.includes(b.id);
+        html += '<div class="b-row' + (on ? ' on' : '') + '"><button type="button" class="switch' + (on ? ' on' : '') + '" data-b="' + b.id + '" aria-label="' + esc(b.name) + ' ein- oder ausblenden"></button>' +
+          '<div class="grow"><span class="b-name">' + esc(b.name) + '</span> <span class="b-bsp">' + esc(b.beispiel) + '</span></div>' +
+          (b.einmaleins ? '<span class="b-zeit">Zeit: siehe Zeitlimit unten</span>'
+            : '<span class="b-zeit">Denkzeit + <input type="number" min="0" max="30" step="0.5" data-z="' + b.id + '" value="' + (draftZusatz[b.id] != null ? draftZusatz[b.id] : Facts.DEFAULT_ZUSATZ[b.id]) + '"> Sek. <span data-spanne="' + b.id + '"></span></span>') +
+          '</div>';
+      }
+      html += '</div>';
+    }
+    $('bereich-liste').innerHTML = html;
+    $('bereich-liste').querySelectorAll('.switch').forEach(x => x.addEventListener('click', () => {
+      const id = x.dataset.b;
+      draftBereiche = draftBereiche.includes(id) ? draftBereiche.filter(y => y !== id) : draftBereiche.concat(id);
+      drawBereiche();
+    }));
+    $('bereich-liste').querySelectorAll('[data-z]').forEach(x => x.addEventListener('input', () => {
+      const v = parseFloat(x.value);
+      draftZusatz[x.dataset.z] = isNaN(v) ? 0 : Math.min(30, Math.max(0, v));
+      drawBereichZeiten();
+    }));
+    drawBereichZeiten();
   }
   let draftLeicht = [];
   function drawLeicht() {
@@ -559,6 +629,8 @@
     $('set-name').value = state.cls.name;
     draftReihen = set.reihen.slice();
     drawReihen();
+    draftBereiche = set.bereiche.slice();
+    draftZusatz = Object.assign({}, set.zusatz);
     $('set-zdiv').value = set.zuschlag_division;
     $('set-abzug').value = set.abzug_leicht;
     $('set-einer').value = set.abzug_einer;
@@ -567,6 +639,7 @@
     $('set-lese').value = set.lesezeit;
     $('set-tipp').value = set.tippzeit;
     $('set-zuschlag').value = set.zuschlag_gross;
+    drawBereiche();
     zeitPreview();
     $('set-ziel').value = set.ziel;
     $('set-n').value = set.aufgaben_pro_runde;
@@ -597,9 +670,14 @@
 
   $('btn-save-settings').addEventListener('click', async () => {
     const msg = $('set-msg');
-    if (!draftReihen.length) { msg.style.color = '#b42318'; msg.textContent = 'Wähle mindestens eine Reihe.'; return; }
+    if (!draftBereiche.length) { msg.style.color = '#b42318'; msg.textContent = 'Schalte mindestens einen Bereich frei.'; return; }
+    if (!draftReihen.length && draftBereiche.some(id => Facts.bereich(id).einmaleins)) { msg.style.color = '#b42318'; msg.textContent = 'Wähle mindestens eine Reihe fürs 1⋅1.'; return; }
     const clamp = (v, a, z, d) => { v = parseFloat(v); return isNaN(v) ? d : Math.min(z, Math.max(a, v)); };
+    const zusatz = {};
+    Facts.BEREICHE.filter(b => !b.einmaleins).forEach(b => { zusatz[b.id] = clamp(draftZusatz[b.id], 0, 30, Facts.DEFAULT_ZUSATZ[b.id]); });
     const settings = {
+      bereiche: Facts.BEREICHE.map(b => b.id).filter(id => draftBereiche.includes(id)),
+      zusatz,
       reihen: draftReihen,
       zuschlag_division: clamp($('set-zdiv').value, 0, 30, 0),
       leichte_reihen: draftLeicht,
