@@ -28,8 +28,6 @@ create table if not exists public.classes (
   teacher_id  uuid not null default auth.uid() references auth.users(id) on delete cascade,
   name        text not null check (char_length(name) between 1 and 60),
   settings    jsonb not null default '{
-    "stufen": [1,2,3,4],
-    "freischalten_ab": 80,
     "reihen": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20],
     "lesezeit": 1,
     "tippzeit": 1,
@@ -81,6 +79,15 @@ create table if not exists public.sessions (
   schnell     int not null default 0
 );
 create index if not exists sessions_student_idx on public.sessions(student_id);
+
+-- ---------- Berechtigungen ------------------------------------------
+-- Angemeldete Lehrpersonen dürfen die Tabellen grundsätzlich benutzen
+-- (welche Zeilen genau, regelt die Row Level Security darunter).
+-- Nicht angemeldete Besucher:innen (Schüler:innen) bekommen keinen Tabellenzugriff.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.classes, public.students, public.fact_stats, public.sessions to authenticated;
+grant usage, select on sequence public.sessions_id_seq to authenticated;
+revoke all on public.classes, public.students, public.fact_stats, public.sessions from anon;
 
 -- ---------- Zugriffsschutz (Row Level Security) -----------------------
 -- Lehrpersonen sehen nur ihre eigenen Klassen.

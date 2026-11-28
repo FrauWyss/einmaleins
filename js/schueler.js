@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const esc = Facts.escapeHtml;
   const CODE_KEY = 'einmaleins-code';
+  const STUFE_KEY = 'einmaleins-stufe';
 
   const state = { code: null, me: null, settings: null, stats: {}, stufe: null, viewStufe: null, round: null };
 
@@ -34,6 +35,14 @@
       $('login-error').textContent = 'Verbindung fehlgeschlagen: ' + e.message;
       return false;
     }
+  }
+
+  // Freigeschaltete Stufen können sich ändern: Einstellungen neu laden
+  async function refreshSettings() {
+    try {
+      const me = await API.studentLogin(state.code);
+      if (me) { state.me = me; state.settings = Facts.withDefaults(me.settings); }
+    } catch (e) { /* offline: alte Einstellungen behalten */ }
   }
 
   async function loadStats() {
@@ -69,28 +78,27 @@
     $('class-name').textContent = 'Klasse ' + state.me.class_name;
 
     const aktiv = Facts.activeStufen(s);
-    const offen = aktiv.filter(st => Facts.stufeOffen(s, state.stats, st.n)).map(st => st.n);
-    // Standard: höchste offene Stufe
-    if (!state.stufe || !offen.includes(state.stufe)) state.stufe = offen[offen.length - 1] || null;
-    if (!state.viewStufe || !aktiv.some(st => st.n === state.viewStufe)) state.viewStufe = state.stufe;
+    const offen = aktiv.map(st => st.n);
+    // Standard: zuletzt geübte Stufe, sonst die erste freigeschaltete
+    if (!state.stufe) { try { state.stufe = +localStorage.getItem(STUFE_KEY) || null; } catch (e) { /* ignorieren */ } }
+    if (!state.stufe || !offen.includes(state.stufe)) state.stufe = offen[0] || null;
+    if (!state.viewStufe || !offen.includes(state.viewStufe)) state.viewStufe = state.stufe;
 
     let html = '';
-    aktiv.forEach((st, i) => {
+    aktiv.forEach(st => {
       const facts = Facts.stufeFacts(s, st.n);
       const c = counts(facts);
-      const isOpen = offen.includes(st.n);
-      const info = isOpen
-        ? c.green + ' von ' + facts.length + ' sitzen'
-        : '🔒 Öffnet sich, wenn ' + s.freischalten_ab + ' % von Stufe ' + aktiv[i - 1].n + ' sitzen';
-      html += '<button class="stufe' + (st.n === state.stufe ? ' active' : '') + (isOpen ? '' : ' locked') + '" data-stufe="' + st.n + '"' + (isOpen ? '' : ' disabled') + '>' +
+      const info = c.green + ' von ' + facts.length + ' sitzen';
+      html += '<button class="stufe' + (st.n === state.stufe ? ' active' : '') + '" data-stufe="' + st.n + '">' +
         '<span class="st-top"><span class="st-n">Stufe ' + st.n + '</span><span class="st-bsp">' + esc(st.beispiel) + '</span></span>' +
         '<span class="st-name">' + esc(st.name) + '</span>' +
         '<span class="progressbar">' + progressHtml(c, facts.length) + '</span>' +
         '<span class="st-info">' + info + '</span></button>';
     });
-    $('stufen').innerHTML = html || '<p class="muted">Deine Lehrperson hat noch nichts freigeschaltet.</p>';
-    $('stufen').querySelectorAll('button.stufe:not(.locked)').forEach(b => b.addEventListener('click', () => {
+    $('stufen').innerHTML = html || '<p class="muted">Deine Lehrperson hat im Moment keine Stufe freigeschaltet.</p>';
+    $('stufen').querySelectorAll('button.stufe').forEach(b => b.addEventListener('click', () => {
       state.stufe = +b.dataset.stufe;
+      try { localStorage.setItem(STUFE_KEY, state.stufe); } catch (e) { /* ignorieren */ }
       state.viewStufe = state.stufe;
       renderHome();
     }));
@@ -320,7 +328,6 @@
   async function finishRound() {
     const R = state.round;
     clearTimeout(R.timerId);
-    const offenVorher = Facts.activeStufen(state.settings).filter(st => Facts.stufeOffen(state.settings, state.stats, st.n)).map(st => st.n);
     const fast = R.results.filter(r => r.fast).length;
     const slow = R.results.filter(r => r.correct && !r.fast).length;
     const wrong = R.results.filter(r => !r.correct).length;
@@ -331,7 +338,7 @@
     $('res-title').textContent = pct >= 0.9 ? 'Stark!' : pct >= 0.6 ? 'Gut gemacht!' : 'Dranbleiben lohnt sich!';
 
     const nowGreen = Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green' && !R.greenBefore.has(k));
-    let msg = nowGreen.length
+    const msg = nowGreen.length
       ? '🎉 <b>' + nowGreen.length + '</b> ' + (nowGreen.length === 1 ? 'Rechnung sitzt' : 'Rechnungen sitzen') + ' neu: ' + nowGreen.map(k => esc(Facts.shortText(k))).join(', ')
       : '';
     $('res-new').innerHTML = msg;
@@ -350,11 +357,6 @@
         $('res-error').textContent = 'Speichern hat nicht geklappt: ' + e.message;
       }
     }
-    // Neue Stufe freigeschaltet?
-    const neu = Facts.activeStufen(state.settings).filter(st => Facts.stufeOffen(state.settings, state.stats, st.n) && !offenVorher.includes(st.n));
-    if (neu.length) {
-      $('res-new').innerHTML = (msg ? msg + '<br><br>' : '') + '🔓 <b>Neue Stufe offen: Stufe ' + neu[0].n + ', ' + esc(neu[0].name) + '!</b>';
-    }
     state.round = null;
   }
 
@@ -370,8 +372,8 @@
   $('form-login').addEventListener('submit', e => { e.preventDefault(); login($('inp-code').value); });
   $('btn-logout').addEventListener('click', logout);
   $('btn-start').addEventListener('click', startRound);
-  $('btn-again').addEventListener('click', () => { renderHome(); startRound(); });
-  $('btn-home').addEventListener('click', () => { renderHome(); show('home'); });
+  $('btn-again').addEventListener('click', async () => { await refreshSettings(); renderHome(); startRound(); });
+  $('btn-home').addEventListener('click', async () => { await refreshSettings(); renderHome(); show('home'); });
   $('btn-abort').addEventListener('click', abortRound);
   $('keypad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) press(b.dataset.k); });
   document.addEventListener('keydown', e => {

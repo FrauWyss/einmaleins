@@ -111,17 +111,7 @@
             <label for="set-name">Name der Klasse</label>
             <input id="set-name" type="text" maxlength="60">
 
-            <label>Stufen</label>
-            <div class="stufen-set" id="stufen-set"></div>
-            <div class="row" style="align-items:flex-end;margin-top:.25rem">
-              <div style="max-width:320px">
-                <label for="set-frei">Nächste Stufe öffnet sich ab … % automatisiert</label>
-                <input id="set-frei" type="number" min="0" max="100" step="5">
-              </div>
-              <p class="muted small" style="margin:0 0 .6rem">0 = alle Stufen sind sofort offen.</p>
-            </div>
-
-            <label>Freigeschaltete Reihen</label>
+            <label>Reihen</label>
             <div class="row small" style="margin-bottom:.5rem">
               <button type="button" class="secondary" data-preset="klein">Kleines 1⋅1 (1–10)</button>
               <button type="button" class="secondary" data-preset="gross">Grosses 1⋅1 (11–20)</button>
@@ -129,7 +119,7 @@
               <button type="button" class="ghost" data-preset="keine">Keine</button>
             </div>
             <div class="reihen-grid" id="reihen-grid"></div>
-            <p class="muted small" style="margin-top:.4rem">Die Reihen 1 bis 10 gelten für die Stufen 1 und 2, die Reihen 11 bis 20 für die Stufen 3 und 4. Jede Reihe wird mit den Faktoren 1 bis 10 geübt.</p>
+            <p class="muted small" style="margin-top:.4rem">Normalerweise sind alle Reihen dabei. Die Reihen 1 bis 10 gehören zu den Stufen 1 und 2, die Reihen 11 bis 20 zu den Stufen 3 und 4. Jede Reihe wird mit den Faktoren 1 bis 10 geübt.</p>
 
             <h3 style="margin-top:1.25rem">Zeitlimit</h3>
             <p class="muted small" style="margin:0">Zeit = Lesezeit + Ziffern des Resultats ⋅ Tippzeit, dazu die Zuschläge beim grossen 1⋅1 und bei Divisionen.</p>

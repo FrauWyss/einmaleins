@@ -3,7 +3,7 @@
 Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler:innen üben mit einem knappen Zeitlimit, damit Zählen nicht mehr reicht. Die Lehrperson sieht in einer Klassen-Heatmap, welche Rechnungen bei wem sitzen.
 
 - **Schüler:innen** (`index.html`): Anmeldung mit persönlichem 6-stelligem Code, ohne E-Mail. Runden mit Zeitbalken, Zahlentastatur fürs iPad, eigene Heatmap.
-- **Lehrperson** (`lehrperson.html`): Klassen anlegen, Schüler:innen erfassen, Code-Karten drucken, Reihen freischalten, Zeitlimit festlegen, Klassen-Heatmap und Einzelansicht.
+- **Lehrperson** (`lehrperson.html`): Klassen anlegen, Schüler:innen erfassen, Code-Karten drucken, Reihen auswählen, Zeitlimit festlegen, Klassen-Heatmap und Einzelansicht.
 
 ## Stufen
 
@@ -14,8 +14,8 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 | 3 | Grosses 1⋅1 | 17 ⋅ 8 = ? |
 | 4 | Grosses 1⋅1 erkennen (Division) | 136 : 17 = ? und 136 : 8 = ? |
 
-- Die nächste Stufe öffnet sich, sobald ein bestimmter Anteil der vorherigen Stufe automatisiert ist (Standard 80 %, einstellbar, 0 = alle sofort offen).
-- Welche Stufen und welche Reihen es gibt, legst du pro Klasse fest. Reihen 1 bis 10 gelten für die Stufen 1 und 2, Reihen 11 bis 20 für die Stufen 3 und 4.
+- Alle Stufen sind immer offen. Die Schüler:innen wählen selbst, was sie üben. Die Seite merkt sich die zuletzt geübte Stufe.
+- Welche Reihen dabei sind, legst du pro Klasse fest (Standard: alle). Reihen 1 bis 10 gehören zu den Stufen 1 und 2, Reihen 11 bis 20 zu den Stufen 3 und 4.
 
 ## So funktioniert das Automatisieren
 

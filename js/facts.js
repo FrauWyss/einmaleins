@@ -7,7 +7,6 @@
 (function () {
   const DEFAULT_SETTINGS = {
     stufen: [1, 2, 3, 4],
-    freischalten_ab: 80,   // % automatisiert, damit die nächste Stufe aufgeht (0 = alle sofort offen)
     reihen: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
     lesezeit: 1,           // Sekunden zum Lesen der Aufgabe
     tippzeit: 1,           // Sekunden pro Ziffer des Resultats
@@ -29,7 +28,7 @@
 
   function withDefaults(s) {
     const out = Object.assign({}, DEFAULT_SETTINGS, s || {});
-    out.stufen = (out.stufen || []).map(Number);
+    out.stufen = [1, 2, 3, 4]; // alle Stufen sind immer offen, die Schüler:innen wählen selbst
     out.reihen = (out.reihen || []).map(Number);
     out.leichte_reihen = (out.leichte_reihen || []).map(Number);
     return out;
@@ -104,16 +103,6 @@
     return facts.filter(k => status(statsMap[k], s.ziel) === 'green').length / facts.length;
   }
 
-  // Ist Stufe n für diese Person offen?
-  function stufeOffen(settings, statsMap, n) {
-    const s = withDefaults(settings);
-    const aktiv = activeStufen(s).map(st => st.n);
-    const i = aktiv.indexOf(n);
-    if (i < 0) return false;
-    if (i === 0 || !s.freischalten_ab) return true;
-    return stufeShare(s, statsMap, aktiv[i - 1]) * 100 >= s.freischalten_ab;
-  }
-
   // Farbe für Klassenanteil 0..1 (rot > gelb > grün)
   function shareColor(p) {
     const stops = [[0, [248, 113, 113]], [0.5, [251, 191, 36]], [1, [52, 211, 153]]];
@@ -154,6 +143,6 @@
 
   window.Facts = {
     DEFAULT_SETTINGS, STUFEN, withDefaults, key, parse, stufeOf, stufeFacts, allFacts, activeStufen,
-    question, label, shortText, istLeicht, status, STATUS_TEXT, stufeShare, stufeOffen, shareColor, zeitlimit, escapeHtml
+    question, label, shortText, istLeicht, status, STATUS_TEXT, stufeShare, shareColor, zeitlimit, escapeHtml
   };
 })();

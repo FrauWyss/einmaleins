@@ -146,9 +146,6 @@
       if (st === 'green') { res.green++; res.stufen[n].g++; }
       if (st === 'red') res.red.push(k);
     }
-    // aktuelle Stufe = höchste offene Stufe
-    const offen = Facts.activeStufen(set).filter(st => Facts.stufeOffen(set, mine, st.n));
-    res.aktuell = offen.length ? offen[offen.length - 1].n : null;
     const sess = state.sessions.filter(x => x.student_id === s.id);
     res.rounds = sess.length;
     res.week = sess.filter(x => Date.now() - new Date(x.started_at) < 7 * 864e5).length;
@@ -234,13 +231,12 @@
       : '<p class="muted">Noch keine Daten. Sobald die Klasse übt, siehst du hier, welche Rechnungen am meisten Mühe machen.</p>';
 
     // Tabelle
-    let html = '<tr><th>Name</th><th>aktuelle Stufe</th>' + aktiv.map(st => '<th title="' + esc(st.name) + '">Stufe ' + st.n + '</th>').join('') +
+    let html = '<tr><th>Name</th>' + aktiv.map(st => '<th title="' + esc(st.name) + '">Stufe ' + st.n + '</th>').join('') +
       '<th>Runden</th><th>zuletzt aktiv</th><th>zuletzt falsch</th></tr>';
     const rows = state.students.map((s, i) => ({ s, sum: sums[i] }));
-    rows.sort((a, b) => (a.sum.aktuell || 0) - (b.sum.aktuell || 0) || a.sum.green - b.sum.green);
+    rows.sort((a, b) => a.sum.green - b.sum.green);
     for (const { s, sum } of rows) {
       html += '<tr class="click" data-id="' + s.id + '"><td><b>' + esc(s.nickname) + '</b></td>' +
-        '<td>' + (sum.aktuell ? '<b>' + sum.aktuell + '</b>' : '–') + '</td>' +
         aktiv.map(st => { const x = sum.stufen[st.n]; return '<td style="white-space:nowrap">' + bar(x.g, x.t) + pct(x.g, x.t) + ' %</td>'; }).join('') +
         '<td>' + sum.rounds + (sum.week ? ' <span class="muted small">(' + sum.week + ' diese Woche)</span>' : '') + '</td>' +
         '<td>' + ago(s.last_active) + '</td>' +
@@ -266,7 +262,7 @@
     bg.innerHTML = '<div class="modal"><div class="row"><h2 class="grow" style="margin:0">' + esc(s.nickname) + '</h2>' +
       '<div class="seg" id="m-seg">' + aktiv.map(st => '<button data-stufe="' + st.n + '">Stufe ' + st.n + '</button>').join('') + '</div>' +
       '<button class="ghost" id="m-close">Schliessen ✕</button></div>' +
-      '<p class="muted">Aktuelle Stufe: ' + (sum.aktuell || '–') + '. ' + sum.green + ' von ' + sum.total + ' Rechnungen automatisiert, ' + sum.rounds + ' Runden, zuletzt aktiv: ' + ago(s.last_active) + '</p>' +
+      '<p class="muted">' + sum.green + ' von ' + sum.total + ' Rechnungen automatisiert, ' + sum.rounds + ' Runden, zuletzt aktiv: ' + ago(s.last_active) + '</p>' +
       '<p class="small" id="m-title" style="font-weight:600"></p>' +
       '<div id="m-heat"></div>' +
       '<div class="legend"><span><i style="background:var(--green)"></i>sitzt</span><span><i style="background:var(--orange)"></i>richtig, aber noch nicht automatisiert</span><span><i style="background:var(--red)"></i>zuletzt falsch</span><span><i style="background:var(--none)"></i>noch nicht geübt</span></div></div>';
@@ -274,7 +270,7 @@
     const draw = n => {
       const st = Facts.STUFEN[n - 1];
       bg.querySelectorAll('#m-seg button').forEach(x => x.classList.toggle('active', +x.dataset.stufe === n));
-      bg.querySelector('#m-title').textContent = 'Stufe ' + st.n + ', ' + st.name + (Facts.stufeOffen(set, mine, n) ? '' : ' (noch gesperrt)');
+      bg.querySelector('#m-title').textContent = 'Stufe ' + st.n + ', ' + st.name;
       Heatmap.render(bg.querySelector('#m-heat'), stufeReihen(set, n), st.op, k => {
         const f = mine[k];
         const stt = Facts.status(f, set.ziel);
@@ -284,7 +280,7 @@
         return { cls: stt, text: reihe * faktor, tip };
       });
     };
-    if (aktiv.length) draw(sum.aktuell || aktiv[0].n);
+    if (aktiv.length) draw(aktiv[0].n);
     bg.querySelectorAll('#m-seg button').forEach(b => b.addEventListener('click', () => draw(+b.dataset.stufe)));
     const close = () => { bg.remove(); document.querySelectorAll('.tooltip').forEach(t => t.classList.add('hidden')); };
     bg.querySelector('#m-close').addEventListener('click', close);
@@ -380,11 +376,6 @@
   }
   ['set-lese', 'set-tipp', 'set-zuschlag', 'set-zdiv', 'set-abzug', 'set-einer'].forEach(id => $(id).addEventListener('input', zeitPreview));
 
-  function drawStufen(stufen) {
-    $('stufen-set').innerHTML = Facts.STUFEN.map(st =>
-      '<label><input type="checkbox" data-stufe="' + st.n + '"' + (stufen.includes(st.n) ? ' checked' : '') + '>' +
-      'Stufe ' + st.n + ': ' + esc(st.name) + ' <span>' + esc(st.beispiel) + '</span></label>').join('');
-  }
 
   let draftReihen = [];
   function renderSettings() {
@@ -392,8 +383,6 @@
     $('set-name').value = state.cls.name;
     draftReihen = set.reihen.slice();
     drawReihen();
-    drawStufen(set.stufen);
-    $('set-frei').value = set.freischalten_ab;
     $('set-zdiv').value = set.zuschlag_division;
     $('set-abzug').value = set.abzug_leicht;
     $('set-einer').value = set.abzug_einer;
@@ -432,13 +421,9 @@
 
   $('btn-save-settings').addEventListener('click', async () => {
     const msg = $('set-msg');
-    const stufen = [...$('stufen-set').querySelectorAll('input:checked')].map(i => +i.dataset.stufe);
-    if (!stufen.length) { msg.style.color = '#b42318'; msg.textContent = 'Wähle mindestens eine Stufe.'; return; }
     if (!draftReihen.length) { msg.style.color = '#b42318'; msg.textContent = 'Wähle mindestens eine Reihe.'; return; }
     const clamp = (v, a, z, d) => { v = parseFloat(v); return isNaN(v) ? d : Math.min(z, Math.max(a, v)); };
     const settings = {
-      stufen,
-      freischalten_ab: Math.round(clamp($('set-frei').value, 0, 100, 80)),
       reihen: draftReihen,
       zuschlag_division: clamp($('set-zdiv').value, 0, 30, 0),
       leichte_reihen: draftLeicht,

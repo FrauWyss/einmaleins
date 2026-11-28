@@ -6,7 +6,7 @@
   // ------------------------------------------------------------------
   // Demo-Modus
   // ------------------------------------------------------------------
-  const DEMO_KEY = 'einmaleins-demo-v5';
+  const DEMO_KEY = 'einmaleins-demo-v6';
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
   function uid() { return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
