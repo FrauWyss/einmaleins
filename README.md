@@ -36,14 +36,17 @@ Webplattform zum **Automatisieren des kleinen und grossen Einmaleins**. Schüler
 
 ## Dein Kanal (Gamification)
 
-- Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem Livestream-Kanal **@Math + Vorname**, mit Avatar, Followern, Ruhm-Titel (Newcomer bis Legende) und einem automatischen, nur positiven Chat (keine echten Nachrichten).
+- Neben der Übersicht sehen die Schüler:innen ein Handy mit ihrem Livestream-Kanal **@Math + Vorname**, mit Avatar, Followern, Ruhm-Titel (Newcomer, Aufsteiger:in, Trendsetter:in, Creator, Influencer:in, Partner, Top-Creator, Star, Superstar, Legende, Ikone, Hall of Fame, GOAT) und einem automatischen, nur positiven Chat (keine echten Nachrichten).
 - **Follower** wachsen mit jeder grünen Rechnung (kleines 1⋅1 fertig ≈ 10K, ganzes 1⋅1 = 10 Mio., weitere Bereiche bringen mehr). Neue Bereiche freischalten kostet niemanden Follower.
 
 ### Upgrade-Punkte ⭐ und Shop
 - **1 ⭐ pro komplett grüne Reihe** bzw. Gruppe (in jedem Bereich), **+1 ⭐** fürs Wochenziel (3 Live-Tage in einer Woche) und **+1 ⭐** für jeden neuen Ruhm-Titel.
 - Im **🛒 Upgrade-Shop** wählen die Schüler:innen selbst, was sie ausbauen. Jede Kategorie hat Stufen (Kosten 1, 1, 2, 2, 3 ⭐). Gekaufte Stufen kann man jederzeit wieder wählen oder ausschalten. Gesperrte Stufen sind grau sichtbar.
-- **🎙️ Streaming-Setup** (im Zimmer sichtbar): Mikrofon und Audio, Bildschirme, Beleuchtung, Tisch und Stuhl, Tastatur und Maus, Wanddeko, Gemütlich, Raum. Die LED-Farbe ist gratis.
+- **🎙️ Setup** (im Zimmer sichtbar): Mikrofon und Audio, Bildschirme, Beleuchtung, Tisch und Stuhl, Tastatur und Maus, Wanddeko, Gemütlich, Raum, Gaming-Ecke (Konsole, Arcade-Automat), Haustiere (Aquarium, Hund). Die LED-Farbe ist gratis.
+- **👕 Avatar:** Outfits (Trikot, Jeansjacke, Bomberjacke, Glitzerjacke), Accessoires (Goldkette, Smartwatch, Sonnenbrille, Kopfhörer), neue Frisuren (Undercut, Zöpfe, Afro, Pferdeschwanz) und neue Haarfarben. Frisuren und Farben wählt man danach im Avatar-Editor.
 - **🎨 Mein Layout** (beim Online-Üben): Tasten (farbig, Neon, Glas), Hintergrund (Farbverlauf, Nachthimmel, Synthwave), Zeitbalken (Regenbogen, Feuer, Laser), Treffer-Effekt (Aufleuchten, Funken, Konfetti), Facecam mit Avatar, Live-Chat mit Follower-Zähler.
+- **✨ Kanal und Prestige:** Verifiziert-Haken, Kanal-Banner, Avatar-Animation (wippt, tanzt), Leuchtrahmen auf der Stream-Wand. Dazu teure Prestige-Ziele (6 bis 12 ⭐): goldener Handy-Rahmen, Math-Award-Pokal, Diamant-Stern, Feuerwerk.
+- Insgesamt kosten alle Upgrades rund 150 ⭐. Mit dem ganzen 1⋅1, den Titeln und den Wochenzielen kommt man auf etwa 70 bis 80 ⭐, mit weiteren Bereichen auf deutlich mehr. Es bleibt also immer ein Ziel offen.
 
 ### Grün halten: stabil, wackeln, verlieren
 - Eine grüne Rechnung bleibt nach **einem** Fehler grün. Erst **2-mal hintereinander falsch oder zu langsam** macht sie **gelb** («wackelt»).

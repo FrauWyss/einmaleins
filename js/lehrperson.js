@@ -381,6 +381,8 @@
         chat, hideFollowers: W.hide
       });
       el.parentElement.classList.toggle('jetzt-live', istLive(st));
+      el.parentElement.classList.toggle('rahmen', c.owned.has('rahmen'));
+      el.parentElement.style.setProperty('--rc', (st.kanal || {}).led || '#8b6cff');
     }
 
     function toast(text) {

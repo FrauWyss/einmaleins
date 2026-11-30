@@ -345,7 +345,7 @@ begin
   if p_avatar is not null and (jsonb_typeof(p_avatar) <> 'object' or length(p_avatar::text) > 500) then
     raise exception 'Ungültiger Avatar';
   end if;
-  if p_kanal is not null and (jsonb_typeof(p_kanal) <> 'object' or length(p_kanal::text) > 3000) then
+  if p_kanal is not null and (jsonb_typeof(p_kanal) <> 'object' or length(p_kanal::text) > 20000) then
     raise exception 'Ungültige Kanal-Daten';
   end if;
   update students

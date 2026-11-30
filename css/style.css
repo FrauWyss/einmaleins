@@ -609,3 +609,18 @@ body.wand-open { overflow: hidden; }
 .card.play .question.lang { font-size: clamp(2rem, 6.5vh, 3.3rem); white-space: nowrap; }
 @media (max-width: 520px) { .card.play .question.lang { font-size: 1.9rem; } }
 .seg:empty { display: none; }
+
+/* ---------------- Kanal-Extras und Prestige ---------------- */
+.phone.gold { background: linear-gradient(145deg, #ffe58a, #b8862a 45%, #ffd75e 70%, #8a6418); box-shadow: 0 20px 50px rgba(0, 0, 0, .6), 0 0 26px rgba(255, 207, 63, .45), inset 0 0 0 2px #fff3c4; }
+.ph-head.banner { background: linear-gradient(90deg, var(--bc), var(--bc2)); box-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+.ph-verified { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #3b82f6; color: #fff; font-size: 9px; font-weight: 900; vertical-align: 1px; margin-left: 2px; }
+.kanal-scene .avatar.anim-wippen { animation: avWippen 1.4s ease-in-out infinite; }
+.kanal-scene .avatar.anim-tanzen { transform-box: fill-box; transform-origin: 50% 100%; animation: avTanzen 1.2s ease-in-out infinite; }
+@keyframes avWippen { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes avTanzen { 0%, 100% { transform: rotate(-4deg) translateY(0); } 25% { transform: rotate(0) translateY(-3px); } 50% { transform: rotate(4deg) translateY(0); } 75% { transform: rotate(0) translateY(-3px); } }
+.kanal-scene .fw { transform-box: fill-box; transform-origin: center; animation: fwPop 2.1s ease-out infinite; }
+@keyframes fwPop { 0% { transform: scale(.2); opacity: 0; } 15% { opacity: 1; } 60% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
+.wand-tile.rahmen { box-shadow: 0 0 0 3px var(--rc), 0 0 22px var(--rc); }
+.wand-tile.rahmen.jetzt-live { box-shadow: 0 0 0 3px #ff2d55, 0 0 0 6px var(--rc), 0 0 24px rgba(255, 45, 85, .6); }
+@media (prefers-reduced-motion: reduce) { .kanal-scene .avatar, .kanal-scene .fw { animation: none !important; } }
+.shop-sub { margin: 1rem 0 .3rem; font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }

@@ -48,6 +48,31 @@
     { id: 'raum', bereich: 'setup', icon: '🏙️', name: 'Raum', kosten: [2, 4], stufen: [
       { name: 'Fenster mit Skyline', ids: ['fenster'] },
       { name: 'Loft mit Drohne', ids: ['loft', 'drohne'] }] },
+    { id: 'gaming', bereich: 'setup', icon: '🕹️', name: 'Gaming-Ecke', kumulativ: true, kosten: [2, 3], stufen: [
+      { name: 'Konsole mit Controller', ids: ['konsole'] },
+      { name: 'Arcade-Automat', ids: ['arcade'] }] },
+    { id: 'tiere', bereich: 'setup', icon: '🐶', name: 'Haustiere', kumulativ: true, kosten: [2, 3], stufen: [
+      { name: 'Aquarium', ids: ['aquarium'] },
+      { name: 'Hund', ids: ['hund'] }] },
+    // Avatar (Kleidung, Accessoires, Frisuren)
+    { id: 'outfit', bereich: 'avatar', icon: '👕', name: 'Outfit', stufen: [
+      { name: 'Trikot', ids: ['outfit_trikot'] },
+      { name: 'Jeansjacke', ids: ['outfit_jeans'] },
+      { name: 'Bomberjacke', ids: ['outfit_bomber'] },
+      { name: 'Glitzerjacke', ids: ['outfit_glitzer'] }] },
+    { id: 'accessoires', bereich: 'avatar', icon: '🕶️', name: 'Accessoires', kumulativ: true, stufen: [
+      { name: 'Goldkette', ids: ['kette'] },
+      { name: 'Smartwatch', ids: ['uhr'] },
+      { name: 'Sonnenbrille', ids: ['sonnenbrille'] },
+      { name: 'Kopfhörer um den Hals', ids: ['kopfhoerer'] }] },
+    { id: 'frisuren', bereich: 'avatar', icon: '💇', name: 'Neue Frisuren', freischalten: true, stufen: [
+      { name: 'Undercut', frisur: 'undercut' },
+      { name: 'Zöpfe', frisur: 'braids' },
+      { name: 'Afro', frisur: 'afro' },
+      { name: 'Pferdeschwanz', frisur: 'pferdeschwanz' }] },
+    { id: 'haarfarben', bereich: 'avatar', icon: '🎨', name: 'Neue Haarfarben', freischalten: true, kosten: [1, 2], stufen: [
+      { name: 'Neon-Pink und Neon-Grün', farben: ['#ff3fa4', '#39ff88'] },
+      { name: 'Silber und Platin', farben: ['#c7ccd6', '#f3efe0'] }] },
     // Mein Layout (beim Online-Üben)
     { id: 'tasten', bereich: 'layout', icon: '🔢', name: 'Tasten', stufen: [
       { name: 'Farbige Tasten', v: 'farbig' }, { name: 'Neon-Tasten', v: 'neon' }, { name: 'Glas-Tasten', v: 'glas' }] },
@@ -60,7 +85,23 @@
     { id: 'facecam', bereich: 'layout', icon: '📷', name: 'Facecam', kosten: [2], stufen: [
       { name: 'Facecam mit deinem Avatar', v: 'an' }] },
     { id: 'livechat', bereich: 'layout', icon: '💬', name: 'Live-Chat beim Üben', kosten: [2], stufen: [
-      { name: 'Live-Chat und Follower-Zähler', v: 'an' }] }
+      { name: 'Live-Chat und Follower-Zähler', v: 'an' }] },
+    // Kanal-Extras
+    { id: 'verifiziert', bereich: 'kanal', icon: '✔️', name: 'Verifiziert-Haken', kosten: [3], stufen: [
+      { name: 'Haken neben deinem Kanalnamen', ids: ['verifiziert'] }] },
+    { id: 'banner', bereich: 'kanal', icon: '🏷️', name: 'Kanal-Banner', kosten: [2], stufen: [
+      { name: 'Banner in deiner LED-Farbe', ids: ['banner'] }] },
+    { id: 'animation', bereich: 'kanal', icon: '💃', name: 'Avatar-Animation', kosten: [2, 3], stufen: [
+      { name: 'Wippt im Takt', ids: ['anim_wippen'] },
+      { name: 'Tanzt', ids: ['anim_tanzen'] }] },
+    { id: 'rahmen', bereich: 'kanal', icon: '🖼️', name: 'Leuchtrahmen auf der Stream-Wand', kosten: [2], stufen: [
+      { name: 'Rahmen in deiner LED-Farbe', ids: ['rahmen'] }] },
+    // Prestige: teure Ziele für alle, die schon viel haben
+    { id: 'prestige', bereich: 'kanal', prestige: true, icon: '🏆', name: 'Prestige', kumulativ: true, kosten: [6, 8, 10, 12], stufen: [
+      { name: 'Goldener Handy-Rahmen', ids: ['goldrahmen'] },
+      { name: 'Math-Award-Pokal', ids: ['award'] },
+      { name: 'Diamant-Stern an der Wand', ids: ['diamantstern'] },
+      { name: 'Feuerwerk im Stream', ids: ['feuerwerk'] }] }
   ];
   const UPG = {};
   UPGRADES.forEach(u => { UPG[u.id] = u; });
@@ -77,13 +118,21 @@
   }
 
   // ---------------- Ruhm ----------------
+  // Jeder neue Titel gibt +1 ⭐. Plaketten hängen im Stream-Zimmer.
   const RUHM = [
     { ab: 0, titel: 'Newcomer' },
     { ab: 1000, titel: 'Aufsteiger:in' },
+    { ab: 5000, titel: 'Trendsetter:in' },
     { ab: 10000, titel: 'Creator', plakette: 'bronze' },
+    { ab: 50000, titel: 'Influencer:in' },
     { ab: 100000, titel: 'Partner', plakette: 'silber' },
+    { ab: 500000, titel: 'Top-Creator' },
     { ab: 1000000, titel: 'Star', plakette: 'gold' },
-    { ab: 10000000, titel: 'Legende', plakette: 'diamant' }
+    { ab: 3000000, titel: 'Superstar' },
+    { ab: 10000000, titel: 'Legende', plakette: 'diamant' },
+    { ab: 30000000, titel: 'Ikone', plakette: 'rubin' },
+    { ab: 100000000, titel: 'Hall of Fame', plakette: 'platin' },
+    { ab: 1000000000, titel: 'GOAT', plakette: 'regenbogen' }
   ];
 
   function ruhm(followers) {
@@ -91,9 +140,16 @@
     for (const x of RUHM) if (followers >= x.ab) r = x;
     return r;
   }
+  // Höchste erreichte Plakette (auch wenn der aktuelle Titel selbst keine hat)
+  function plaketteBis(followers) {
+    let p = null;
+    for (const x of RUHM) if (followers >= x.ab && x.plakette) p = x.plakette;
+    return p;
+  }
 
   function fmtFollower(n) {
     n = Math.max(0, Math.round(n));
+    if (n >= 1e9) return (Math.floor(n / 1e8) / 10).toString().replace('.', ',') + ' Mrd.';
     if (n >= 1e6) return (Math.floor(n / 1e5) / 10).toString().replace('.', ',') + ' Mio.';
     if (n >= 1e4) return Math.floor(n / 1e3) + 'K';
     if (n >= 1e3) return (Math.floor(n / 100) / 10).toString().replace('.', ',') + 'K';
@@ -116,7 +172,9 @@
     farbe: ['#8b6cff', '#ff6cb5', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#2d2d36', '#e9e6e0'],
     brille: [false, true]
   };
-  const AVATAR_NAMEN = { fade: 'Fade', scheitel: 'Mittelscheitel', lang: 'Lang', locken: 'Locken', bun: 'Messy Bun', cap: 'Cap' };
+  const AVATAR_NAMEN = { fade: 'Fade', scheitel: 'Mittelscheitel', lang: 'Lang', locken: 'Locken', bun: 'Messy Bun', cap: 'Cap',
+    undercut: 'Undercut', braids: 'Zöpfe', afro: 'Afro', pferdeschwanz: 'Pferdeschwanz' };
+  const OUTFIT_FARBE = { trikot: '#f2f2f2', jeans: '#4a6fa5', bomber: '#3f4a36', glitzer: '#d9b04a' };
   const DEFAULT_AVATAR = { haut: '#e2b08e', frisur: 'fade', haar: '#4e3020', farbe: '#8b6cff', brille: false };
 
   // Farbe abdunkeln bzw. aufhellen (f < 0 dunkler)
@@ -134,24 +192,52 @@
     if (!AVATAR_NAMEN[av.frisur]) av.frisur = 'fade';
     const L = 'stroke="#111" stroke-width="2" stroke-linejoin="round"';
     const dy = opt.hocker ? 10 : 0;
-    const sk = av.haut, skS = tone(sk, -0.22), hd = av.farbe, hdS = tone(hd, -0.28), hdH = tone(hd, 0.18);
+    const own = opt.owned || new Set();
+    const outfit = ['glitzer', 'bomber', 'jeans', 'trikot'].find(o => own.has('outfit_' + o)) || null;
+    const sk = av.haut, skS = tone(sk, -0.22), hd = outfit ? OUTFIT_FARBE[outfit] : av.farbe, hdS = tone(hd, -0.28), hdH = tone(hd, 0.18);
     const hr = av.haar, hrS = tone(hr, -0.3), hrH = tone(hr, 0.28);
     let s = '<g transform="translate(0 ' + dy + ')">';
 
     // lange Haare hinten
     if (av.frisur === 'lang') s += '<path d="M135 200 q-6 34 -2 52 l34 0 q4 -18 -2 -52z" fill="' + hrS + '" ' + L + '/>';
+    if (av.frisur === 'afro') s += '<circle cx="150" cy="188" r="29" fill="' + hr + '" ' + L + '/><path d="M132 176 q4 -6 9 -8 M160 170 q6 2 9 8 M128 196 q-1 6 1 10" stroke="' + hrH + '" stroke-width="1.6" fill="none"/>';
+    if (av.frisur === 'pferdeschwanz') s += '<path d="M158 180 q22 4 19 32 q-2 14 -9 22 q3 -20 -6 -34z" fill="' + hr + '" ' + L + '/>';
 
     // Oberkörper (Hoodie) mit Schattenseite
     s += '<path d="M114 304 q-4 -46 8 -62 q10 -8 28 -10 q18 2 28 10 q12 16 8 62z" fill="' + hd + '" ' + L + '/>';
     s += '<path d="M150 232 q18 2 28 10 q12 16 8 62 h-22 q6 -40 -14 -72z" fill="' + hdS + '"/>';
     // Kapuze um den Hals
-    s += '<path d="M134 236 q16 16 32 0 q-2 -8 -16 -9 q-14 1 -16 9z" fill="' + hdS + '" ' + L + '/>';
+    if (!outfit) s += '<path d="M134 236 q16 16 32 0 q-2 -8 -16 -9 q-14 1 -16 9z" fill="' + hdS + '" ' + L + '/>';
     // Hals mit Schatten
     s += '<path d="M143 218 h14 v16 q-7 5 -14 0z" fill="' + sk + '" ' + L + '/><path d="M143 222 q7 6 14 0 v4 q-7 5 -14 0z" fill="' + skS + '"/>';
     // Bändel
-    s += '<path d="M145 240 v16 M155 240 v14" stroke="#f4f4f4" stroke-width="2"/><circle cx="145" cy="257" r="1.6" fill="#f4f4f4"/><circle cx="155" cy="255" r="1.6" fill="#f4f4f4"/>';
+    if (!outfit) s += '<path d="M145 240 v16 M155 240 v14" stroke="#f4f4f4" stroke-width="2"/><circle cx="145" cy="257" r="1.6" fill="#f4f4f4"/><circle cx="155" cy="255" r="1.6" fill="#f4f4f4"/>';
     // Glanzkante
     s += '<path d="M124 252 q-4 20 -3 44" stroke="' + hdH + '" stroke-width="3" fill="none" stroke-linecap="round"/>';
+    // Outfits (aus dem Avatar-Shop)
+    const af = av.farbe;
+    if (outfit === 'trikot') {
+      s += '<path d="M141 233 l9 11 l9 -11" stroke="' + af + '" stroke-width="3" fill="none"/>' +
+        '<path d="M127 244 v58 M173 244 v58" stroke="' + af + '" stroke-width="3"/>' +
+        '<text x="150" y="276" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="900" font-size="18" fill="' + af + '" stroke="#111" stroke-width="1">7</text>';
+    } else if (outfit === 'jeans') {
+      s += '<path d="M143 236 L141 304 H159 L157 236 Z" fill="' + af + '" stroke="#111" stroke-width="1.5"/>' +
+        '<path d="M143 236 l-6 16 l7 -3z M157 236 l6 16 l-7 -3z" fill="' + tone(hd, 0.2) + '" stroke="#111" stroke-width="1.2"/>' +
+        '<rect x="127" y="258" width="11" height="9" rx="1" fill="none" stroke="#f2c46d" stroke-width="1" stroke-dasharray="2 1.5"/>' +
+        '<rect x="162" y="258" width="11" height="9" rx="1" fill="none" stroke="#f2c46d" stroke-width="1" stroke-dasharray="2 1.5"/>';
+    } else if (outfit === 'bomber') {
+      s += '<path d="M138 235 q12 9 24 0" stroke="#1d1d1d" stroke-width="5" fill="none"/>' +
+        '<path d="M150 240 v62" stroke="#c9ccd6" stroke-width="1.6"/><path d="M147 246 h6" stroke="#c9ccd6" stroke-width="2"/>' +
+        '<path d="M116 300 h68" stroke="#1d1d1d" stroke-width="4"/><circle cx="128" cy="262" r="4" fill="' + af + '" stroke="#111" stroke-width="1"/>';
+    } else if (outfit === 'glitzer') {
+      const st4 = (x, y, r) => '<path d="M' + x + ' ' + (y - r) + ' L' + (x + r / 3) + ' ' + (y - r / 3) + ' L' + (x + r) + ' ' + y + ' L' + (x + r / 3) + ' ' + (y + r / 3) + ' L' + x + ' ' + (y + r) + ' L' + (x - r / 3) + ' ' + (y + r / 3) + ' L' + (x - r) + ' ' + y + ' L' + (x - r / 3) + ' ' + (y - r / 3) + 'Z" fill="#fff"/>';
+      s += '<path d="M141 234 l9 9 l9 -9" stroke="' + tone(hd, -0.4) + '" stroke-width="2" fill="none"/>' +
+        st4(136, 256, 3.5) + st4(160, 266, 4) + st4(146, 284, 3) + st4(170, 248, 2.5) + st4(130, 276, 2.5);
+    }
+    if (own.has('kette')) s += '<path d="M141 232 q9 13 18 0" stroke="#ffcf3f" stroke-width="1.8" fill="none"/><circle cx="150" cy="245" r="2.6" fill="#ffcf3f" stroke="#8a6a1c" stroke-width=".8"/>';
+    if (own.has('kopfhoerer')) s += '<path d="M136 238 q14 14 28 0" stroke="#2f2f38" stroke-width="3" fill="none"/>' +
+      '<ellipse cx="136" cy="239" rx="4.5" ry="5.5" fill="#2f2f38" ' + L + '/><ellipse cx="164" cy="239" rx="4.5" ry="5.5" fill="#2f2f38" ' + L + '/>' +
+      '<path d="M134.5 237 v4 M165.5 237 v4" stroke="' + (opt.led || '#8b6cff') + '" stroke-width="1.6"/>';
     // Arme, angewinkelt zum Gamepad
     s += '<path d="M122 246 q-14 18 -10 40 q2 8 14 6 l18 -4" fill="none" stroke="#111" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<path d="M122 246 q-14 18 -10 40 q2 8 14 6 l18 -4" fill="none" stroke="' + hd + '" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -161,6 +247,7 @@
     s += '<path d="M134 282 q16 -6 32 0 q8 2 7 10 q-1 8 -8 6 l-6 -4 h-18 l-6 4 q-7 2 -8 -6 q-1 -8 7 -10z" fill="#1d1d24" ' + L + '/>' +
       '<circle cx="142" cy="287" r="1.8" fill="#6ee7ff"/><circle cx="160" cy="286" r="1.4" fill="#ff6cb5"/><circle cx="163" cy="289" r="1.4" fill="#ffd36b"/>';
     s += '<ellipse cx="133" cy="290" rx="6" ry="5" fill="' + sk + '" ' + L + '/><ellipse cx="167" cy="290" rx="6" ry="5" fill="' + skS + '" ' + L + '/>';
+    if (own.has('uhr')) s += '<rect x="122" y="285" width="7" height="8" rx="2" fill="#1b1b22" stroke="#111" stroke-width="1"/><rect x="123.5" y="286.5" width="4" height="5" rx="1" fill="#6ee7ff"/>';
 
     // Kopf: ovale Form mit Kinn
     s += '<path d="M136 199 q0 -20 14 -20 q14 0 14 20 q0 14 -6 19 q-4 4 -8 4 q-4 0 -8 -4 q-6 -5 -6 -19z" fill="' + sk + '" ' + L + '/>';
@@ -176,7 +263,10 @@
     // Nase und Mund (leichtes Grinsen)
     s += '<path d="M151 202 l1.5 6 h-3" stroke="' + tone(sk, -0.4) + '" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
       '<path d="M145 213 q5 2 10 -1" stroke="#5a2a20" stroke-width="1.6" fill="none" stroke-linecap="round"/>';
-    if (av.brille) {
+    if (own.has('sonnenbrille')) {
+      s += '<path d="M138 197 h11 v4 q0 4 -5 4 q-6 0 -6 -4z M151 197 h11 v4 q0 4 -6 4 q-5 0 -5 -4z" fill="#111" stroke="#111" stroke-width="1.4"/><path d="M149 198 h2" stroke="#111" stroke-width="1.6"/>' +
+        '<path d="M140 199 l3 -1 M153 199 l3 -1" stroke="#fff" stroke-width="1" opacity=".7"/>';
+    } else if (av.brille) {
       s += '<rect x="139" y="196.5" width="10" height="7" rx="1.5" fill="#000" fill-opacity=".25" stroke="#111" stroke-width="1.6"/>' +
         '<rect x="151" y="196.5" width="10" height="7" rx="1.5" fill="#000" fill-opacity=".25" stroke="#111" stroke-width="1.6"/><path d="M149 199 h2" stroke="#111" stroke-width="1.6"/>';
     }
@@ -202,6 +292,22 @@
       s += '<ellipse cx="152" cy="173" rx="8" ry="6" fill="' + hr + '" ' + L + '/><path d="M147 171 q4 -3 9 0" stroke="' + hrH + '" stroke-width="1.4" fill="none"/>' +
         '<path d="M135 200 q-2 -22 15 -22 q17 0 15 22 q-4 -10 -15 -12 q-11 2 -15 12z" fill="' + hr + '" ' + L + '/>' +
         '<path d="M137 196 q-2 8 0 14 M163 196 q2 8 0 14" stroke="' + hr + '" stroke-width="2" fill="none"/>';
+    } else if (av.frisur === 'undercut') {
+      s += '<path d="M136 197 q-1 -6 1 -11 h3 q-2 6 -2 11z M164 197 q1 -6 -1 -11 h-3 q2 6 2 11z" fill="' + hrS + '"/>' +
+        '<path d="M137 188 q-3 -15 13 -16 q15 0 15 12 q-6 -3 -11 1 q-9 -5 -17 3z" fill="' + hr + '" ' + L + '/>' +
+        '<path d="M143 178 q8 -4 16 0" stroke="' + hrH + '" stroke-width="1.6" fill="none"/>';
+    } else if (av.frisur === 'braids') {
+      s += '<path d="M135 200 q-2 -24 15 -24 q17 0 15 24 q-4 -12 -15 -14 q-11 2 -15 14z" fill="' + hr + '" ' + L + '/><path d="M150 176 v10" stroke="#111" stroke-width="1.3"/>';
+      [136, 164].forEach(x => {
+        for (let y = 206; y <= 250; y += 7) s += '<ellipse cx="' + x + '" cy="' + y + '" rx="3.6" ry="4.2" fill="' + hr + '" stroke="#111" stroke-width="1"/>';
+        s += '<rect x="' + (x - 2.5) + '" y="254" width="5" height="3" rx="1" fill="' + av.farbe + '" stroke="#111" stroke-width=".8"/>';
+      });
+    } else if (av.frisur === 'afro') {
+      s += '<path d="M136 197 q-2 -21 14 -21 q16 0 14 21 q-4 -10 -14 -11 q-10 1 -14 11z" fill="' + hr + '" ' + L + '/>' +
+        '<path d="M142 184 q2 -3 5 -2 M153 183 q3 -2 5 1" stroke="' + hrH + '" stroke-width="1.3" fill="none"/>';
+    } else if (av.frisur === 'pferdeschwanz') {
+      s += '<path d="M135 198 q-2 -22 15 -22 q17 0 15 22 q-3 -9 -6 -12 q-9 -4 -18 0 q-3 3 -6 12z" fill="' + hr + '" ' + L + '/>' +
+        '<path d="M142 182 q8 -4 16 0" stroke="' + hrH + '" stroke-width="1.5" fill="none"/><circle cx="162" cy="184" r="2.6" fill="' + av.farbe + '" stroke="#111" stroke-width="1"/>';
     } else if (av.frisur === 'cap') {
       s += '<path d="M136 197 q-1 -6 1 -9 h3 q-2 5 -2 9z M164 197 q1 -6 -1 -9 h-3 q2 5 2 9z" fill="' + hr + '" stroke="#111" stroke-width="1"/>' +
         '<path d="M135 192 q0 -16 15 -16 q15 0 15 16 q-15 -4 -30 0z" fill="' + hd + '" ' + L + '/>' +
@@ -220,7 +326,8 @@
         '<path d="M133 209 q2 10 10 10" stroke="#111" stroke-width="1.8" fill="none"/><circle cx="144" cy="219" r="2" fill="#2f2f38" stroke="#111"/>';
     }
     s += '</g>';
-    return '<g class="avatar">' + s + '</g>';
+    const anim = own.has('anim_tanzen') ? ' anim-tanzen' : own.has('anim_wippen') ? ' anim-wippen' : '';
+    return '<g class="avatar' + (opt.noAnim ? '' : anim) + '">' + s + '</g>';
   }
 
   let PARTS = {};
@@ -241,7 +348,6 @@
     const warn = id => opt.warn && opt.warn.has(id);
     const led = opt.led || '#8b6cff';
     const name = esc(opt.name || 'MathStar');
-    const plak = ruhm(opt.followers || 0);
     const loft = has('loft');
     let s = '';
     PARTS = {};
@@ -300,11 +406,11 @@
       '<text x="150" y="40" text-anchor="middle" font-family="ui-rounded, system-ui, sans-serif" font-weight="800" font-size="24" fill="#fff">' + name + '</text>');
 
     // Plaketten (nach Ruhm)
-    const pl = ['bronze', 'silber', 'gold', 'diamant'];
-    const plFarbe = { bronze: '#c98a4b', silber: '#d8dde6', gold: '#ffcf3f', diamant: '#8ff3ff' };
-    const reached = pl.slice(0, Math.max(0, pl.indexOf(plak.plakette) + 1));
+    const pl = ['bronze', 'silber', 'gold', 'diamant', 'rubin', 'platin', 'regenbogen'];
+    const plFarbe = { bronze: '#c98a4b', silber: '#d8dde6', gold: '#ffcf3f', diamant: '#8ff3ff', rubin: '#ff4d6d', platin: '#e9e6ff', regenbogen: 'url(#rgb)' };
+    const reached = pl.slice(0, Math.max(0, pl.indexOf(plaketteBis(opt.followers || 0)) + 1));
     reached.forEach((p, i) => {
-      const x = 106 + i * 24;
+      const x = Math.round(150 - reached.length * 11) + i * 22;
       // Plakette: Rahmen mit Stern
       const cx = x + 9, cy = 65;
       const star = Array.from({ length: 10 }, (_, k) => {
@@ -314,6 +420,18 @@
       s += '<g><rect x="' + x + '" y="54" width="18" height="22" rx="2" fill="#1b1b1f" stroke="' + plFarbe[p] + '" stroke-width="1.5"/>' +
         '<path d="M ' + star + ' Z" fill="' + plFarbe[p] + '"/></g>';
     });
+
+    // Prestige: Diamant-Stern (oben links) und Feuerwerk
+    s += W('diamantstern', (function () {
+      const pts = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 5.5 : 13; return (78 + rr * Math.cos(a)).toFixed(1) + ' ' + (30 + rr * Math.sin(a)).toFixed(1); }).join(' L ');
+      return '<circle cx="78" cy="30" r="16" fill="#8ff3ff" opacity=".25" filter="url(#glow)"/><path d="M ' + pts + ' Z" fill="#8ff3ff" stroke="#fff" stroke-width="1.5"/>' +
+        '<path d="M73 24 l4 -4" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>';
+    })());
+    s += W('feuerwerk', [[42, 6, '#ffd36b'], [262, 0, '#ff6cb5'], [215, -36, '#6ee7ff']].map(([x, y, c], i) =>
+      '<g class="fw" style="animation-delay:' + (i * 0.7) + 's">' + Array.from({ length: 10 }, (_, k) => {
+        const a = k * Math.PI / 5;
+        return '<line x1="' + (x + 4 * Math.cos(a)).toFixed(1) + '" y1="' + (y + 4 * Math.sin(a)).toFixed(1) + '" x2="' + (x + 13 * Math.cos(a)).toFixed(1) + '" y2="' + (y + 13 * Math.sin(a)).toFixed(1) + '" stroke="' + c + '" stroke-width="2" stroke-linecap="round"/>';
+      }).join('') + '<circle cx="' + x + '" cy="' + y + '" r="2" fill="#fff"/></g>').join(''));
 
     // Akustik-Paneele
     s += W('paneele', [[112, 92], [136, 92], [160, 92], [184, 92], [124, 112], [148, 112], [172, 112]].map(([x, y], i) =>
@@ -351,8 +469,11 @@
     // Pflanze (hinten links)
     s += W('pflanze', '<path d="M10 245 h20 l-3 -18 h-14z" fill="#b0623f"/><path d="M20 228 q-14 -20 -6 -40 q8 14 6 40z M20 228 q12 -24 4 -44 q-8 18 -4 44z M20 228 q-20 -6 -18 -22 q12 6 18 22z" fill="#3fae6a"/>');
     // Aquarium
-    s += W('aquarium', '<rect x="258" y="212" width="40" height="30" rx="2" fill="#4fb3d9" opacity=".55" stroke="#9fd8ee"/><rect x="258" y="242" width="40" height="4" fill="#222"/>' +
-      '<path d="M268 226 l6 -4 v8z" fill="#ff9a3c"/><circle cx="276" cy="226" r="3" fill="#ff9a3c"/><path d="M284 232 l5 -3 v6z" fill="#ffd36b"/><circle cx="290" cy="232" r="2.4" fill="#ffd36b"/>');
+    // Aquarium (unter dem Tisch ganz rechts)
+    s += W('aquarium', '<rect x="268" y="224" width="28" height="26" rx="2" fill="#4fb3d9" fill-opacity=".55" stroke="#9fd8ee" stroke-width="1.5"/><rect x="267" y="250" width="30" height="5" fill="#222"/>' +
+      '<path d="M270 248 q3 -8 1 -14 M292 248 q-2 -6 0 -12" stroke="#3fae6a" stroke-width="2" fill="none"/>' +
+      '<path d="M274 236 l5 -3 v6z" fill="#ff9a3c"/><circle cx="281" cy="236" r="2.6" fill="#ff9a3c"/><path d="M285 243 l4 -2.5 v5z" fill="#ffd36b"/><circle cx="290.5" cy="243" r="2" fill="#ffd36b"/>' +
+      '<circle cx="283" cy="229" r="1" fill="#fff" opacity=".7"/><circle cx="285" cy="226" r=".8" fill="#fff" opacity=".6"/>');
 
     // Schreibtisch (immer da), breiter, damit rechts neben dem Avatar alles Platz hat
     const rgbTisch = has('rgbtisch');
@@ -442,7 +563,7 @@
       const cid = gold ? 'goldstuhl' : 'stuhl';
       PARTS[cid] = chairSvg;
       ch += '<g class="it' + (warn(cid) ? ' warn' : '') + '" data-id="' + cid + '">' + chairSvg + '</g>';
-      ch += avatarSvg(av, { headset: has('headset'), led });
+      ch += avatarSvg(av, { owned, headset: has('headset'), led });
       ch += '<rect x="124" y="300" width="24" height="20" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="300" width="24" height="20" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>' +
         '<rect x="116" y="312" width="68" height="10" rx="5" fill="' + c1 + '"/>';
       ch += W('krone', '<path d="M139 178 l3 -12 l5 7 l3 -10 l3 10 l5 -7 l3 12z" fill="#ffcf3f" stroke="#111" stroke-width="1.5"/><circle cx="150" cy="164" r="1.8" fill="#ff6cb5"/>');
@@ -453,16 +574,36 @@
         '<rect x="118" y="300" width="64" height="16" rx="7" fill="#4a4f5c"/>';
       PARTS.buerostuhl = bs;
       ch += '<g class="it' + (warn('buerostuhl') ? ' warn' : '') + '" data-id="buerostuhl">' + bs + '</g>';
-      ch += avatarSvg(av, { headset: has('headset'), led });
+      ch += avatarSvg(av, { owned, headset: has('headset'), led });
       ch += '<rect x="124" y="300" width="24" height="20" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="300" width="24" height="20" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>' +
         '<rect x="118" y="312" width="64" height="9" rx="4.5" fill="#4a4f5c"/>';
     } else {
       // einfacher Hocker
       ch += '<ellipse cx="150" cy="300" rx="26" ry="7" fill="#6b5442"/><rect x="128" y="300" width="4" height="40" fill="#4a3b30"/><rect x="168" y="300" width="4" height="40" fill="#4a3b30"/><rect x="148" y="304" width="4" height="34" fill="#4a3b30"/>';
-      ch += avatarSvg(av, { headset: has('headset'), led, hocker: true });
+      ch += avatarSvg(av, { owned, headset: has('headset'), led, hocker: true });
       ch += '<rect x="124" y="312" width="24" height="18" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="312" width="24" height="18" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>';
     }
+    // Arcade-Automat (vorne links)
+    s += W('arcade', '<rect x="4" y="300" width="40" height="112" rx="3" fill="#2a1d4a" stroke="#111" stroke-width="2"/>' +
+      '<rect x="4" y="300" width="40" height="15" rx="3" fill="' + led + '"/><text x="24" y="311" text-anchor="middle" font-family="system-ui" font-weight="900" font-size="7" fill="#fff">ARCADE</text>' +
+      '<rect x="10" y="320" width="28" height="24" rx="2" fill="#0b0b10"/>' +
+      '<g fill="#a3ff8f"><rect x="16" y="326" width="3" height="3"/><rect x="22" y="326" width="3" height="3"/><rect x="28" y="326" width="3" height="3"/><rect x="19" y="331" width="3" height="3"/><rect x="25" y="331" width="3" height="3"/></g><rect x="22" y="339" width="5" height="2" fill="#ff6cb5"/>' +
+      '<path d="M4 350 h40 l-4 10 h-32z" fill="#3a2a66" stroke="#111" stroke-width="1.5"/><line x1="15" y1="354" x2="15" y2="348" stroke="#111" stroke-width="2"/><circle cx="15" cy="347" r="2.5" fill="#ff4d4d"/>' +
+      '<circle cx="27" cy="355" r="2" fill="#ffd36b"/><circle cx="34" cy="355" r="2" fill="#6ee7ff"/><path d="M8 370 v36 M40 370 v36" stroke="' + led + '" stroke-width="2" opacity=".8"/>');
     s += '<g transform="translate(-62 0)">' + ch + '</g>';
+    // Vorne auf dem Boden: Hund, Konsole, Award
+    s += W('hund', '<g transform="translate(150 398)"><ellipse cx="0" cy="0" rx="20" ry="9" fill="#c98a4b" stroke="#111" stroke-width="1.5"/>' +
+      '<path d="M-19 -2 q-10 -6 -8 -14" stroke="#c98a4b" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="20" cy="-6" r="9" fill="#c98a4b" stroke="#111" stroke-width="1.5"/><ellipse cx="27" cy="-3" rx="5" ry="4" fill="#e7c49a" stroke="#111" stroke-width="1"/><circle cx="30" cy="-4" r="1.6" fill="#111"/>' +
+      '<path d="M14 -13 q-6 4 -4 12 q4 -2 6 -8z" fill="#7a4f2a" stroke="#111" stroke-width="1"/><path d="M19 -8 q1.5 1.5 3 0" stroke="#111" stroke-width="1.2" fill="none"/>' +
+      '<path d="M8 6 h8 M-14 6 h8" stroke="#111" stroke-width="1.5"/><rect x="11" y="-1" width="4" height="3" rx="1" fill="' + led + '"/></g>');
+    s += W('konsole', '<g transform="translate(196 392)"><path d="M0 10 q20 6 40 -2" stroke="#222" stroke-width="1.5" fill="none"/>' +
+      '<rect x="-6" y="-2" width="36" height="11" rx="3" fill="#f2f2f2" stroke="#111" stroke-width="1.5"/><rect x="-3" y="2" width="30" height="2" rx="1" fill="' + led + '"/>' +
+      '<path d="M36 4 q10 -4 20 0 q5 1 4 7 q-1 5 -5 3 l-4 -3 h-10 l-4 3 q-4 2 -5 -3 q-1 -6 4 -7z" fill="#1d1d24" stroke="#111" stroke-width="1.2"/><circle cx="52" cy="7" r="1.2" fill="#ff6cb5"/><circle cx="41" cy="7" r="1.2" fill="#6ee7ff"/></g>');
+    s += W('award', '<g transform="translate(270 388)"><path d="M-12 -32 h24 v8 q0 14 -12 16 q-12 -2 -12 -16z" fill="#ffcf3f" stroke="#111" stroke-width="1.5"/>' +
+      '<path d="M-12 -28 q-8 0 -7 7 q1 6 8 6 M12 -28 q8 0 7 7 q-1 6 -8 6" stroke="#ffcf3f" stroke-width="3" fill="none"/>' +
+      '<rect x="-3" y="-8" width="6" height="8" fill="#e0b030" stroke="#111" stroke-width="1"/><rect x="-13" y="0" width="26" height="12" rx="2" fill="#1b1b22" stroke="#111" stroke-width="1.5"/>' +
+      '<text x="0" y="8.5" text-anchor="middle" font-family="system-ui" font-weight="900" font-size="5" fill="#ffcf3f">MATH AWARD</text><path d="M-6 -28 q2 8 0 14" stroke="#fff" stroke-width="1.5" opacity=".6" fill="none"/></g>');
 
     // Konfetti
     s += W('konfetti', Array.from({ length: 40 }, (_, i) => {
@@ -519,10 +660,11 @@
   }
 
   // Szene-Teile aus den gewählten Upgrades
+  // (dazu Avatar-Kleidung, Kanal-Extras und Prestige: alles, was eine id hat)
   function sceneIds(k) {
     const ids = new Set();
     for (const u of UPGRADES) {
-      if (u.bereich !== 'setup') continue;
+      if (u.bereich === 'layout' || u.freischalten) continue;
       const lv = anzeige(k, u.id);
       if (!lv) continue;
       if (u.kumulativ) u.stufen.slice(0, lv).forEach(st => st.ids.forEach(x => ids.add(x)));
@@ -530,6 +672,16 @@
     }
     if (ids.has('loft')) ids.delete('fenster');
     return ids;
+  }
+
+  // Im Shop freigeschaltete Frisuren und Haarfarben (für den Avatar-Editor)
+  function freieFrisuren(kanalRaw) {
+    const k = normKanal(kanalRaw);
+    return UPG.frisuren.stufen.slice(0, besitz(k, 'frisuren')).map(x => x.frisur);
+  }
+  function freieHaarfarben(kanalRaw) {
+    const k = normKanal(kanalRaw);
+    return UPG.haarfarben.stufen.slice(0, besitz(k, 'haarfarben')).flatMap(x => x.farben);
   }
 
   // Layout-Einstellungen fürs Üben
@@ -788,16 +940,16 @@
   }
 
   // Nur Kopf (für kleine Profilbilder)
-  function avatarHead(av) {
-    return '<svg viewBox="126 160 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="126" y="160" width="48" height="48" fill="#2b2b33"/>' + avatarSvg(av, {}) + '</svg>';
+  function avatarHead(av, owned) {
+    return '<svg viewBox="126 160 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="126" y="160" width="48" height="48" fill="#2b2b33"/>' + avatarSvg(av, { owned, noAnim: true }) + '</svg>';
   }
 
   // ---------------- Avatar-Vorschau ----------------
-  function avatarPreview(av) {
+  function avatarPreview(av, owned) {
     return '<svg viewBox="100 150 100 185" xmlns="http://www.w3.org/2000/svg" class="avatar-preview">' +
       '<rect x="100" y="150" width="100" height="185" fill="#2b2b33"/>' +
       '<rect x="122" y="196" width="56" height="110" rx="14" fill="#1b1b22"/>' +
-      avatarSvg(av, {}) +
+      avatarSvg(av, { owned }) +
       '<rect x="124" y="300" width="24" height="20" rx="6" fill="#2d3a5c" stroke="#111" stroke-width="2"/><rect x="152" y="300" width="24" height="20" rx="6" fill="#24304d" stroke="#111" stroke-width="2"/>' +
       '</svg>';
   }
@@ -808,14 +960,16 @@
     const r = ruhm(data.followers || 0);
     const name = kanalName(data.nickname);
     const chat = (data.chat || []).slice(-3);
+    const own = data.owned || new Set();
+    const led = data.led || '#8b6cff';
     container.innerHTML =
-      '<div class="phone">' +
+      '<div class="phone' + (own.has('goldrahmen') ? ' gold' : '') + '">' +
         '<div class="phone-screen">' +
           scene(data.owned || new Set(), { name, followers: data.followers, led: data.led, warn: data.warn, avatar: data.avatar }) +
           '<div class="ph-status"><span>9:41</span><span class="ph-notch"></span><span>📶 🔋</span></div>' +
-          '<div class="ph-head">' +
-            '<div class="ph-avatar">' + (data.avatar ? avatarHead(data.avatar) : esc(name.slice(4, 5) || 'M')) + '</div>' +
-            '<div class="ph-who"><b>@' + esc(name) + '</b><span>' + (data.hideFollowers ? esc(r.titel) : fmtFollower(data.followers || 0) + ' Follower') + '</span></div>' +
+          '<div class="ph-head' + (own.has('banner') ? ' banner" style="--bc:' + led + ';--bc2:' + tone(led, -0.45) : '') + '">' +
+            '<div class="ph-avatar">' + (data.avatar ? avatarHead(data.avatar, own) : esc(name.slice(4, 5) || 'M')) + '</div>' +
+            '<div class="ph-who"><b>@' + esc(name) + (own.has('verifiziert') ? ' <span class="ph-verified" title="verifiziert">✓</span>' : '') + '</b><span>' + (data.hideFollowers ? esc(r.titel) : fmtFollower(data.followers || 0) + ' Follower') + '</span></div>' +
             (data.live ? '<span class="ph-live">LIVE</span>' : '<span class="ph-off">OFFLINE</span>') +
             (data.hideFollowers ? '' : '<span class="ph-viewers">👁 ' + fmtFollower(data.viewers || 0) + '</span>') +
           '</div>' +
@@ -854,5 +1008,5 @@
     while (chat.children.length > 3) chat.removeChild(chat.firstChild);
   }
 
-  window.Kanal = { LAYOUT_FARBEN, farbeWaehlen, hatFarbe, eventChat, UPGRADES, UPG, kosten, neueIds, normKanal, besitz, anzeige, sceneIds, layout, kaufen, waehlen, avatarHead, itemIcon, compute, recapChat, startChat, randomPositiv, pushChat, avatarPreview, tone, RUHM, AVATAR_OPTIONEN, AVATAR_NAMEN, DEFAULT_AVATAR, ruhm, fmtFollower, kanalName, avatarSvg, scene, phone };
+  window.Kanal = { freieFrisuren, freieHaarfarben, plaketteBis, LAYOUT_FARBEN, farbeWaehlen, hatFarbe, eventChat, UPGRADES, UPG, kosten, neueIds, normKanal, besitz, anzeige, sceneIds, layout, kaufen, waehlen, avatarHead, itemIcon, compute, recapChat, startChat, randomPositiv, pushChat, avatarPreview, tone, RUHM, AVATAR_OPTIONEN, AVATAR_NAMEN, DEFAULT_AVATAR, ruhm, fmtFollower, kanalName, avatarSvg, scene, phone };
 })();

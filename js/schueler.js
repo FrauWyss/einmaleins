@@ -218,6 +218,7 @@
 
   function renderKanal() {
     const c = kanalState();
+    state.owned = c.owned;
     if (!state.chat) state.chat = Kanal.startChat(c);
     // Ereignisse ausserhalb einer Runde (z. B. Wochenbonus beim Anmelden) im Chat zeigen
     if (state.pendingEvents && state.pendingEvents.length && !state.round) {
@@ -256,15 +257,15 @@
       (first ? '<p class="muted">Das bist du in deinem Kanal <b>@' + esc(Kanal.kanalName(state.me.nickname)) + '</b>. Du kannst es später jederzeit ändern.</p>' : '') +
       '<div class="av-wrap"><div id="av-prev"></div><div>' +
       '<div class="av-row"><b>Hautfarbe</b><div class="swatches" data-k="haut">' + A.haut.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
-      '<div class="av-row"><b>Frisur</b><div class="chips" data-k="frisur">' + A.frisur.map(f => '<button data-v="' + f + '">' + Kanal.AVATAR_NAMEN[f] + '</button>').join('') + '</div></div>' +
-      '<div class="av-row"><b>Haarfarbe</b><div class="swatches" data-k="haar">' + A.haar.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
-      '<div class="av-row"><b>Hoodie</b><div class="swatches" data-k="farbe">' + A.farbe.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Frisur</b><div class="chips" data-k="frisur">' + A.frisur.concat(Kanal.freieFrisuren(state.kanal)).map(f => '<button data-v="' + f + '">' + Kanal.AVATAR_NAMEN[f] + '</button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Haarfarbe</b><div class="swatches" data-k="haar">' + A.haar.concat(Kanal.freieHaarfarben(state.kanal)).map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
+      '<div class="av-row"><b>Hoodie und Akzentfarbe</b><div class="swatches" data-k="farbe">' + A.farbe.map(c => '<button class="swatch" data-v="' + c + '" style="background:' + c + '"></button>').join('') + '</div></div>' +
       '<div class="av-row"><b>Brille</b><div class="chips" data-k="brille"><button data-v="false">ohne</button><button data-v="true">mit</button></div></div>' +
       '</div></div>' +
       '<div class="row end" style="margin-top:1rem">' + (first ? '' : '<button class="ghost" id="av-cancel">Abbrechen</button>') + '<button class="cta" id="av-save">Speichern</button></div>',
       (bg, close) => {
         const draw = () => {
-          bg.querySelector('#av-prev').innerHTML = Kanal.avatarPreview(av);
+          bg.querySelector('#av-prev').innerHTML = Kanal.avatarPreview(av, state.owned);
           bg.querySelectorAll('[data-k]').forEach(g => g.querySelectorAll('button').forEach(b => {
             b.classList.toggle('on', String(av[g.dataset.k]) === b.dataset.v);
           }));
@@ -309,21 +310,30 @@
             (c.warnReihen.length === 1 ? ' wackelt.' : ' wackeln.') +
             (c.warnUpgrade ? ' Dein letztes Upgrade <b>«' + esc(c.warnUpgrade.name) + '»</b> blinkt rot. Wird dort noch eine Rechnung gelb, ist es weg. Übe sie, dann ist alles wieder sicher.' : '') + '</div>';
         }
-        html += '<div class="tabs" style="margin-top:.75rem"><button data-tab="setup" class="' + (tab === 'setup' ? 'active' : '') + '">🎙️ Streaming-Setup</button><button data-tab="layout" class="' + (tab === 'layout' ? 'active' : '') + '">🎨 Mein Layout</button></div>';
-        if (tab === 'setup') {
+        const TABS = [['setup', '🎙️ Setup'], ['avatar', '👕 Avatar'], ['layout', '🎨 Layout'], ['kanal', '✨ Kanal und Prestige']];
+        html += '<div class="tabs" style="margin-top:.75rem">' + TABS.map(t => '<button data-tab="' + t[0] + '" class="' + (tab === t[0] ? 'active' : '') + '">' + t[1] + '</button>').join('') + '</div>';
+        if (tab === 'avatar') {
+          html += '<p class="muted small">Kleidung und Accessoires trägt dein Avatar im Stream. Neue Frisuren und Haarfarben wählst du nach dem Kauf unter <b>🧑 Avatar</b>.</p>';
+        } else if (tab === 'kanal') {
+          html += '<p class="muted small">Extras für deinen Kanal, sichtbar im Handy und auf der Stream-Wand der Klasse.</p>';
+        } else if (tab === 'setup') {
           html += '<div class="av-row"><b>LED-Farbe (gratis)</b><div class="swatches" data-k="led">' +
             ['#8b6cff', '#ff6cb5', '#38bdf8', '#34d399', '#fbbf24', '#f87171', '#ffffff'].map(col => '<button class="swatch' + ((state.kanal.led || '#8b6cff') === col ? ' on' : '') + '" data-v="' + col + '" style="background:' + col + '"></button>').join('') + '</div></div>';
         } else {
           html += '<p class="muted small">Diese Upgrades siehst du beim <b>🔴 Online-Üben</b>.</p>';
         }
+        const ownSet = c.owned;
         for (const u of Kanal.UPGRADES.filter(x => x.bereich === tab)) {
           const own = Kanal.besitz(k, u.id), show = Kanal.anzeige(k, u.id);
-          const icon = u.bereich === 'setup' && show ? Kanal.itemIcon(Kanal.neueIds(u, show)[0], { led: state.kanal.led, name }) : '';
+          const icon = u.bereich !== 'layout' && !u.freischalten && show ? Kanal.itemIcon(Kanal.neueIds(u, show)[0], { led: state.kanal.led, name }) : '';
+          if (u.prestige) html += '<div class="shop-sub">🏆 Prestige: die grossen Ziele</div>';
           html += '<div class="upg"><div class="upg-icon">' + (icon || '<span>' + u.icon + '</span>') + '</div><div class="upg-main"><b>' + esc(u.name) + '</b><div class="upg-steps">';
-          if (own) html += '<button class="step' + (show === 0 ? ' on' : '') + '" data-u="' + u.id + '" data-lv="0">aus</button>';
+          if (own && !u.freischalten) html += '<button class="step' + (show === 0 ? ' on' : '') + '" data-u="' + u.id + '" data-lv="0">aus</button>';
           u.stufen.forEach((st, i) => {
             const lv = i + 1;
-            if (lv <= own) {
+            if (lv <= own && u.freischalten) {
+              html += '<span class="step owned on">✓ ' + esc(st.name) + '</span>';
+            } else if (lv <= own) {
               html += '<button class="step owned' + (show === lv ? ' on' : '') + '" data-u="' + u.id + '" data-lv="' + lv + '">' + (show === lv ? '✓ ' : '') + esc(st.name) + '</button>';
             } else if (lv === own + 1) {
               const preis = Kanal.kosten(u, lv);
@@ -413,7 +423,7 @@
     state.treffer = L.treffer || null;
     const fc = $('facecam');
     fc.classList.toggle('hidden', !L.facecam);
-    if (L.facecam) fc.innerHTML = Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR);
+    if (L.facecam) fc.innerHTML = Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR, state.owned);
     const lc = $('live-chat'), lf = $('live-followers');
     lc.classList.toggle('hidden', !L.livechat);
     lf.classList.toggle('hidden', !L.livechat);
@@ -749,7 +759,7 @@
     const nowGreenAfter = Facts.allFacts(state.settings).filter(k => Facts.status(state.stats[k], state.settings.ziel) === 'green' && !R.greenBefore.has(k));
     const wackelnNeu = [...R.greenBefore].filter(k => Facts.status(state.stats[k], state.settings.ziel) !== 'green').length;
     $('recap').innerHTML =
-      '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR) + '</div>' +
+      '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR, state.owned) + '</div>' +
       '<div class="grow"><div class="muted small">@' + esc(Kanal.kanalName(state.me.nickname)) + ', Stream-Recap</div>' +
       '<b class="big ' + (diff >= 0 ? 'plus' : 'minus') + '">' + (diff >= 0 ? '+' : '−') + Kanal.fmtFollower(Math.abs(diff)) + ' Follower</b>' +
       (c1.titel !== c0.titel ? '<div>🎉 Du bist jetzt <b>' + esc(c1.titel) + '</b>!</div>' : '') +
@@ -781,7 +791,7 @@
     document.querySelector('#view-result .stats-row').classList.add('zwei');
     $('res-wrong').textContent = wrong;
     $('recap').innerHTML =
-      '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR) + '</div>' +
+      '<div class="recap-av">' + Kanal.avatarHead(state.avatar || Kanal.DEFAULT_AVATAR, state.owned) + '</div>' +
       '<div class="grow"><div class="muted small">@' + esc(Kanal.kanalName(state.me.nickname)) + ', offline</div>' +
       '<div>Offline übst du in Ruhe, ohne Zeit. Das zählt nicht für grün, aber es geht auch nichts verloren. ' +
       'Wenn du dich sicher fühlst, geh <b>live</b> und zeig es deiner Community! 🔴</div></div>';
